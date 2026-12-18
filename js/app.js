@@ -73,6 +73,14 @@ const state = {
     cards: new Map(),
     observer: null,
     nextPageId: 1,
+    blankScan: {
+      running: false,
+      sensitivity: 50,
+      ratios: new Map(),
+      flagged: new Set(),
+      selected: new Set(),
+      scanned: false,
+    },
   },
   images: { items: [], nextId: 1, selectedId: null },
   pdf2img: { file: null, bytes: null, handle: null, token: 0, info: null, numPages: 0 },
@@ -516,6 +524,7 @@ function refreshGenerateButtons() {
       button.disabled = state.busy || !canGenerate(tool);
     });
   });
+  refreshOrganizeAuxButtons();
 }
 
 async function runJob(tool, work) {
@@ -903,6 +912,7 @@ function disposeOrganizeHandle() {
   org.bytes = null;
   org.pages = [];
   org.cards.clear();
+  resetBlankScan();
   if (oldHandle) core.destroyPdfDocument(oldHandle);
   const grid = $("#organize-grid");
   if (grid) grid.replaceChildren();
@@ -929,6 +939,21 @@ function resetOrganizeSettings() {
   if (label) label.textContent = "Tạo PDF mới";
   const summary = $('#panel-organize [data-role="organize-summary"]');
   if (summary) summary.textContent = "";
+  const chunkInput = $("#organize-chunk");
+  if (chunkInput) {
+    chunkInput.value = "2";
+    chunkInput.removeAttribute("aria-invalid");
+  }
+  const sensitivityInput = $("#organize-blank-sensitivity");
+  if (sensitivityInput) {
+    sensitivityInput.value = "50";
+    sensitivityInput.disabled = false;
+  }
+  const sensitivityValue = $("#organize-blank-sensitivity-value");
+  if (sensitivityValue) sensitivityValue.textContent = "50%";
+  const sensitivityField = $("#organize-blank-sensitivity-field");
+  if (sensitivityField) sensitivityField.hidden = true;
+  updateOrganizeChunkPreview();
 }
 
 function validateOrganizeRanges(requireValue) {
@@ -998,6 +1023,8 @@ function updateOrganizeActionState() {
     else summaryEl.textContent = `${total} trang · giữ ${kept} · xóa ${deleted}`;
   }
   refreshOrganizeExportUI();
+  updateOrganizeChunkPreview();
+  renderBlankScanResult();
   refreshGenerateButtons();
 }
 
@@ -1372,6 +1399,353 @@ async function insertBlankPageAt(insertIndex, anchorIndex) {
   mountOrganizeEntry(createPageCard(spec), insertIndex);
 }
 
+/* ---------- 2b. Quét trang trắng & tách mỗi N trang (trong organize) ---------- */
+
+function blankScanThreshold(sensitivity) {
+  const value = Math.min(100, Math.max(1, Number(sensitivity) || 50));
+  return 0.001 + ((value - 1) / 99) * 0.014;
+}
+
+function evaluateBlankFlags() {
+  const org = state.organize;
+  const scan = org.blankScan;
+  const threshold = blankScanThreshold(scan.sensitivity);
+  const flagged = new Set();
+  org.pages.forEach((spec) => {
+    const ratio = scan.ratios.get(spec.id);
+    if (typeof ratio === "number" && ratio <= threshold) flagged.add(spec.id);
+  });
+  scan.flagged = flagged;
+  return threshold;
+}
+
+function updateBlankDeleteState() {
+  const org = state.organize;
+  const deleteButton = $('[data-action="organize-delete-blank"]');
+  if (deleteButton) {
+    deleteButton.disabled = state.busy || org.blankScan.running || org.blankScan.selected.size === 0;
+  }
+}
+
+function refreshOrganizeAuxButtons() {
+  const org = state.organize;
+  const scanButton = $('[data-action="organize-scan-blank"]');
+  if (scanButton) scanButton.disabled = state.busy || !org.bytes || org.blankScan.running;
+  const chunkButton = $('[data-action="organize-split-chunk"]');
+  if (chunkButton) chunkButton.disabled = state.busy || !canGenerate("organize");
+  updateBlankDeleteState();
+}
+
+function renderBlankScanResult() {
+  const org = state.organize;
+  const scan = org.blankScan;
+  const container = $('#panel-organize [data-role="organize-blank-result"]');
+  if (!container) return;
+
+  if (!scan.scanned || !scan.ratios.size) {
+    container.replaceChildren();
+    container.hidden = true;
+    updateBlankDeleteState();
+    return;
+  }
+
+  const threshold = blankScanThreshold(scan.sensitivity);
+  const suspected = [];
+  let measured = 0;
+  org.pages.forEach((spec, index) => {
+    const ratio = scan.ratios.get(spec.id);
+    if (typeof ratio === "number") measured += 1;
+    if (spec.deleted) return;
+    if (typeof ratio === "number" && ratio <= threshold) suspected.push({ spec, index, ratio });
+  });
+
+  const summary = createEl("p", "blank-scan-summary");
+  const thresholdText = (threshold * 100).toFixed(2);
+  if (suspected.length) {
+    summary.textContent = `Nghi trống ${suspected.length}/${measured} trang (ngưỡng mực ≤ ${thresholdText}%). Bỏ chọn trang bạn muốn giữ.`;
+  } else {
+    summary.textContent = `Không có trang nào nghi trống ở độ nhạy hiện tại (ngưỡng mực ≤ ${thresholdText}%).`;
+  }
+
+  const list = createEl("div", "blank-scan-list");
+  suspected.forEach(({ spec, index, ratio }) => {
+    const row = createEl("label", "check-row blank-scan-item");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = scan.selected.has(spec.id);
+    checkbox.dataset.blankId = String(spec.id);
+    const text = createEl("span", "blank-scan-item-text");
+    text.append(
+      createEl("strong", null, `Trang ${index + 1}`),
+      createEl("span", "blank-scan-meta", `gốc ${spec.sourceIndex + 1} · mực ${(ratio * 100).toFixed(2)}%`)
+    );
+    row.append(checkbox, text);
+    list.appendChild(row);
+  });
+
+  container.replaceChildren(summary);
+  if (suspected.length) container.appendChild(list);
+  container.hidden = false;
+  updateBlankDeleteState();
+}
+
+function setBlankScanRunning(running) {
+  const org = state.organize;
+  org.blankScan.running = running;
+  const scanButton = $('[data-action="organize-scan-blank"]');
+  if (scanButton) scanButton.hidden = running;
+  const cancelButton = $('[data-action="organize-scan-cancel"]');
+  if (cancelButton) cancelButton.hidden = !running;
+  const sensitivityInput = $("#organize-blank-sensitivity");
+  if (sensitivityInput) sensitivityInput.disabled = running;
+  const sensitivityField = $("#organize-blank-sensitivity-field");
+  if (sensitivityField) sensitivityField.hidden = !(running || org.blankScan.scanned);
+  refreshOrganizeAuxButtons();
+}
+
+function resetBlankScan() {
+  const scan = state.organize.blankScan;
+  scan.running = false;
+  scan.ratios = new Map();
+  scan.flagged = new Set();
+  scan.selected = new Set();
+  scan.scanned = false;
+  scan.sensitivity = 50;
+  const container = $('#panel-organize [data-role="organize-blank-result"]');
+  if (container) {
+    container.replaceChildren();
+    container.hidden = true;
+  }
+  const sensitivityField = $("#organize-blank-sensitivity-field");
+  if (sensitivityField) sensitivityField.hidden = true;
+  const scanButton = $('[data-action="organize-scan-blank"]');
+  if (scanButton) scanButton.hidden = false;
+  const cancelButton = $('[data-action="organize-scan-cancel"]');
+  if (cancelButton) cancelButton.hidden = true;
+  hideProgress("organize-scan");
+  clearError("organize-scan");
+  refreshOrganizeAuxButtons();
+}
+
+function applyBlankSensitivity(value) {
+  const org = state.organize;
+  const sensitivity = Math.min(100, Math.max(1, Math.round(Number(value) || 50)));
+  org.blankScan.sensitivity = sensitivity;
+  const output = $("#organize-blank-sensitivity-value");
+  if (output) output.textContent = `${sensitivity}%`;
+  const slider = $("#organize-blank-sensitivity");
+  if (slider && String(slider.value) !== String(sensitivity)) slider.value = String(sensitivity);
+  if (org.blankScan.scanned) {
+    evaluateBlankFlags();
+    org.blankScan.selected = new Set(org.blankScan.flagged);
+    renderBlankScanResult();
+  }
+}
+
+async function scanOrganizeBlankPages() {
+  if (state.busy) {
+    showToast("Đang có tác vụ xử lý. Vui lòng đợi hoặc bấm “Xóa file / Làm mới” để hủy.", "info");
+    return;
+  }
+  const org = state.organize;
+  const handle = org.handle;
+  if (!handle || !org.pages.length) {
+    showToast("Hãy chọn một PDF trước khi quét trang trắng.", "info");
+    return;
+  }
+  const candidates = org.pages.filter((spec) => !spec.blank && Number.isInteger(spec.sourceIndex));
+  if (!candidates.length) {
+    showToast("Không có trang nào để quét trang trắng.", "info");
+    return;
+  }
+
+  state.busy = true;
+  const controller = new AbortController();
+  const jobId = state.jobId + 1;
+  state.jobId = jobId;
+  state.job = controller;
+  const token = org.token;
+
+  org.blankScan.ratios = new Map();
+  org.blankScan.flagged = new Set();
+  org.blankScan.selected = new Set();
+  org.blankScan.scanned = false;
+  clearError("organize-scan");
+  setBlankScanRunning(true);
+  showProgress("organize-scan", { percent: 0, label: "Đang chuẩn bị quét…" });
+  renderBlankScanResult();
+
+  const aborted = () => controller.signal.aborted || state.jobId !== jobId || org.token !== token;
+  let failed = 0;
+
+  try {
+    for (let index = 0; index < candidates.length; index += 1) {
+      if (aborted()) return;
+      const spec = candidates[index];
+      showProgress("organize-scan", {
+        percent: Math.round((index / candidates.length) * 100),
+        label: `Đang quét trang ${index + 1}/${candidates.length}…`,
+      });
+      let canvas = null;
+      try {
+        canvas = await core.renderPdfPageToCanvas(handle.doc, spec.sourceIndex + 1, {
+          rotationDelta: spec.rotation,
+          maxWidth: 140,
+          maxHeight: 190,
+          scaleCap: 1,
+        });
+        if (aborted()) return;
+        const info = core.computeCanvasInkRatio(canvas, { edgeSkip: 0.04, darkness: 200 });
+        org.blankScan.ratios.set(spec.id, info.ratio);
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+        failed += 1;
+        org.blankScan.ratios.set(spec.id, null);
+      } finally {
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    if (aborted()) return;
+    org.blankScan.scanned = true;
+    evaluateBlankFlags();
+    org.blankScan.selected = new Set(org.blankScan.flagged);
+    showProgress("organize-scan", { percent: 100, label: "Đã quét xong" });
+    renderBlankScanResult();
+    const flagged = org.blankScan.flagged.size;
+    if (flagged) {
+      showToast(
+        `Đã quét ${candidates.length} trang: nghi trống ${flagged} trang. Xem lại rồi bấm “Xóa trang trắng đã chọn”.`,
+        "warn"
+      );
+    } else {
+      showToast(`Đã quét ${candidates.length} trang: không thấy trang nào nghi trống.`, "success");
+    }
+    if (failed) showToast(`${failed} trang không phân tích được, đã bỏ qua.`, "warn");
+  } catch (error) {
+    if (!(error && error.name === "AbortError") && state.jobId === jobId) {
+      const friendly = core.toFriendlyError(error);
+      setError("organize-scan", friendly.message);
+      showToast(friendly.message, "error");
+    }
+  } finally {
+    if (state.jobId === jobId) {
+      state.busy = false;
+      state.job = null;
+    }
+    setBlankScanRunning(false);
+    hideProgress("organize-scan");
+    refreshGenerateButtons();
+  }
+}
+
+function deleteOrganizeBlankPages() {
+  if (!ensureIdle()) return;
+  const org = state.organize;
+  const ids = org.blankScan.selected;
+  if (!ids.size) {
+    showToast("Chưa chọn trang trắng nào để xóa.", "info");
+    return;
+  }
+  let count = 0;
+  org.pages.forEach((spec) => {
+    if (ids.has(spec.id) && !spec.deleted) {
+      spec.deleted = true;
+      count += 1;
+    }
+  });
+  org.blankScan.selected = new Set();
+  refreshAllPageCards();
+  updateOrganizeActionState();
+  if (count) {
+    showToast(`Đã đánh dấu xóa ${count} trang trắng. Bấm “Khôi phục” nếu lỡ chọn nhầm.`, "success");
+  } else {
+    showToast("Các trang đã chọn vốn đã ở trạng thái xóa.", "info");
+  }
+}
+
+function chunkLabelsFor(count, size) {
+  const labels = [];
+  for (let start = 1; start <= count; start += size) {
+    const end = Math.min(count, start + size - 1);
+    labels.push(start === end ? String(start) : `${start}-${end}`);
+  }
+  return labels;
+}
+
+function updateOrganizeChunkPreview() {
+  const input = $("#organize-chunk");
+  const feedback = $("#organize-chunk-preview");
+  if (!input || !feedback) return;
+  const kept = state.organize.pages.filter((page) => !page.deleted).length;
+  const raw = String(input.value || "").trim();
+  const size = Number(raw);
+  feedback.classList.remove("is-error", "is-valid");
+  input.removeAttribute("aria-invalid");
+
+  if (!kept) {
+    feedback.textContent = "Chưa có trang nào để tách.";
+    return;
+  }
+  if (!raw || !Number.isInteger(size) || size < 1) {
+    feedback.textContent = "Nhập số trang mỗi file là số nguyên từ 1 trở lên.";
+    feedback.classList.add("is-error");
+    input.setAttribute("aria-invalid", "true");
+    return;
+  }
+  const labels = chunkLabelsFor(kept, size);
+  const shown = labels.slice(0, 10).join(", ");
+  feedback.textContent = `Dự kiến ${labels.length} file: ${shown}${labels.length > 10 ? ", …" : ""}.`;
+  feedback.classList.add("is-valid");
+}
+
+async function splitOrganizeByChunk() {
+  if (!ensureIdle()) return;
+  const org = state.organize;
+  if (!org.bytes) return;
+
+  const specs = org.pages
+    .filter((page) => !page.deleted)
+    .map((page) =>
+      page.blank
+        ? { blank: true, width: page.width, height: page.height }
+        : { sourceIndex: page.sourceIndex, rotation: page.rotation || 0 }
+    );
+  if (!specs.length) {
+    showToast("Cần giữ lại ít nhất một trang để tách.", "info");
+    return;
+  }
+
+  const input = $("#organize-chunk");
+  const size = Number(String(input.value || "").trim());
+  if (!Number.isInteger(size) || size < 1) {
+    showToast("Số trang mỗi file phải là số nguyên từ 1 trở lên.", "error");
+    updateOrganizeChunkPreview();
+    input.focus();
+    return;
+  }
+
+  const nameInput = $("#organize-name");
+  const fallback = core.sanitizeBaseName(removeExtension(org.file ? org.file.name : "tai-lieu"), "tai-lieu");
+  const base = core.sanitizeBaseName(nameInput.value, fallback);
+  nameInput.value = base;
+  const bytes = org.bytes;
+
+  await runJob("organize", async ({ signal, onProgress }) => {
+    const output = await core.splitPdfEveryNPages(bytes, specs, size, { baseName: base, signal, onProgress });
+    return {
+      blob: output.blob,
+      filename: output.filename,
+      meta: `${output.fileCount} file PDF (mỗi ${size} trang) trong 1 ZIP · ${formatBytes(output.blob.size)}`,
+      toast: `Đã tách mỗi ${size} trang và đóng gói ZIP!`,
+    };
+  });
+}
+
 function initOrganize() {
   const input = $("#organize-input");
   const replaceButton = $('[data-action="organize-replace"]');
@@ -1446,6 +1820,54 @@ function initOrganize() {
       refreshGenerateButtons();
     });
   }
+
+  const scanBlankButton = $('[data-action="organize-scan-blank"]');
+  if (scanBlankButton) scanBlankButton.addEventListener("click", scanOrganizeBlankPages);
+
+  const cancelScanButton = $('[data-action="organize-scan-cancel"]');
+  if (cancelScanButton) {
+    cancelScanButton.addEventListener("click", () => {
+      if (!state.organize.blankScan.running) return;
+      try {
+        if (state.job) state.job.abort();
+      } catch (error) {
+        // Ignore abort errors.
+      }
+      showToast("Đã hủy quét trang trắng.", "info");
+    });
+  }
+
+  const deleteBlankButton = $('[data-action="organize-delete-blank"]');
+  if (deleteBlankButton) deleteBlankButton.addEventListener("click", deleteOrganizeBlankPages);
+
+  const sensitivityInput = $("#organize-blank-sensitivity");
+  if (sensitivityInput) {
+    sensitivityInput.addEventListener("input", () => applyBlankSensitivity(sensitivityInput.value));
+  }
+
+  const blankResult = $('#panel-organize [data-role="organize-blank-result"]');
+  if (blankResult) {
+    blankResult.addEventListener("change", (event) => {
+      const checkbox = event.target.closest('input[type="checkbox"][data-blank-id]');
+      if (!checkbox) return;
+      const id = Number(checkbox.dataset.blankId);
+      const selected = state.organize.blankScan.selected;
+      if (checkbox.checked) selected.add(id);
+      else selected.delete(id);
+      updateBlankDeleteState();
+    });
+  }
+
+  const chunkInput = $("#organize-chunk");
+  if (chunkInput) {
+    chunkInput.addEventListener("input", () => {
+      updateOrganizeChunkPreview();
+      refreshGenerateButtons();
+    });
+  }
+
+  const chunkButton = $('[data-action="organize-split-chunk"]');
+  if (chunkButton) chunkButton.addEventListener("click", splitOrganizeByChunk);
 
   const generateButton = $('[data-action="generate"][data-tool="organize"]');
   if (generateButton) generateButton.addEventListener("click", generateOrganize);

@@ -387,6 +387,76 @@ export async function splitPdfEachPage(sourceBytes, specs, { baseName, onProgres
   });
 }
 
+export async function splitPdfEveryNPages(sourceBytes, specs, perFile, { baseName, onProgress, signal } = {}) {
+  validateSpecs(specs);
+  const size = Math.floor(Number(perFile));
+  if (!Number.isInteger(size) || size < 1) {
+    throw userError("Số trang mỗi file phải là số nguyên từ 1 trở lên.");
+  }
+  const safeBase = sanitizeBaseName(baseName, "tai-lieu");
+  const fileCount = Math.ceil(specs.length / size);
+  const width = Math.max(2, String(fileCount).length);
+  const groups = [];
+  for (let start = 0; start < specs.length; start += size) {
+    const chunk = specs.slice(start, start + size);
+    const firstPage = start + 1;
+    const lastPage = start + chunk.length;
+    const startLabel = String(firstPage).padStart(width, "0");
+    const label = firstPage === lastPage ? startLabel : `${startLabel}-${String(lastPage).padStart(width, "0")}`;
+    groups.push({ specs: chunk, entryName: `${safeBase}-trang-${label}.pdf` });
+  }
+  return buildSplitZip(sourceBytes, groups, { baseName: safeBase, suffix: "tach-moi-n-trang", onProgress, signal });
+}
+
+/*
+ * Ước lượng tỷ lệ mực (nội dung đậm) trên một canvas trang đã render.
+ * Bỏ qua mép viền để tránh đánh nhầm bóng mép scan / lỗ bấm ghim.
+ */
+export function computeCanvasInkRatio(canvas, options = {}) {
+  if (!canvas || !canvas.width || !canvas.height) {
+    throw userError("Không có ảnh trang để phân tích.");
+  }
+  const edgeSkip = Number.isFinite(options.edgeSkip) ? Math.min(0.45, Math.max(0, options.edgeSkip)) : 0.04;
+  const darkness = Number.isFinite(options.darkness) ? Math.min(255, Math.max(0, options.darkness)) : 200;
+
+  const ctx = getCanvasContext(canvas, false);
+  let data;
+  try {
+    data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  } catch (error) {
+    throw userError("Không đọc được dữ liệu điểm ảnh của trang.");
+  }
+
+  const skipX = Math.floor(canvas.width * edgeSkip);
+  const skipY = Math.floor(canvas.height * edgeSkip);
+  const startX = skipX;
+  const endX = Math.max(startX + 1, canvas.width - skipX);
+  const startY = skipY;
+  const endY = Math.max(startY + 1, canvas.height - skipY);
+
+  let dark = 0;
+  let sampled = 0;
+  const pixels = data;
+  for (let y = startY; y < endY; y += 1) {
+    const rowOffset = y * canvas.width;
+    for (let x = startX; x < endX; x += 1) {
+      const index = (rowOffset + x) * 4;
+      sampled += 1;
+      if (pixels[index + 3] < 12) continue;
+      const luminance = (pixels[index] * 299 + pixels[index + 1] * 587 + pixels[index + 2] * 114) / 1000;
+      if (luminance < darkness) dark += 1;
+    }
+  }
+
+  return {
+    ratio: sampled > 0 ? dark / sampled : 0,
+    darkPixels: dark,
+    sampled,
+    width: canvas.width,
+    height: canvas.height,
+  };
+}
+
 /* -------------------------- 3. IMAGES → PDF -------------------------- */
 
 function getCanvasContext(canvas, alpha) {

@@ -369,6 +369,62 @@
 
             <div class="page-grid" id="organize-grid" aria-label="Các trang trong PDF"></div>
 
+            <div class="card settings-card organize-blank">
+              <div class="card-heading">
+                <h3>Trang trắng &amp; tách nhóm</h3>
+                <p>Quét tìm trang gần như trắng để xem lại trước khi xóa. Trang nghi trống chỉ được đánh dấu, không tự động xóa.</p>
+              </div>
+
+              <div class="blank-scan-actions">
+                <button class="btn btn-secondary btn-sm" type="button" data-action="organize-scan-blank">
+                  <svg class="icon" aria-hidden="true"><use href="#i-blank"></use></svg>
+                  Tìm trang trắng
+                </button>
+                <button class="btn btn-ghost btn-sm" type="button" data-action="organize-scan-cancel" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  Hủy quét
+                </button>
+                <button class="btn btn-ghost btn-sm" type="button" data-action="organize-delete-blank" disabled>
+                  <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                  Xóa trang trắng đã chọn
+                </button>
+              </div>
+
+              <div class="field" id="organize-blank-sensitivity-field" hidden>
+                <div class="field-label-row">
+                  <label class="field-label" for="organize-blank-sensitivity">Độ nhạy phát hiện</label>
+                  <output class="range-value" id="organize-blank-sensitivity-value" for="organize-blank-sensitivity">50%</output>
+                </div>
+                <input class="range-input" id="organize-blank-sensitivity" type="range" min="1" max="100" step="1" value="50" aria-describedby="organize-blank-sensitivity-hint">
+                <p class="field-hint" id="organize-blank-sensitivity-hint">Độ nhạy càng cao càng dễ coi một trang là trống. Trang chỉ có chữ ký hoặc dấu nhỏ nên kiểm tra tay trước khi xóa.</p>
+              </div>
+
+              <div class="progress" data-progress="organize-scan" hidden>
+                <progress max="100" value="0"></progress>
+                <p class="progress-label" data-role="progress-label">Đang quét trang trắng…</p>
+              </div>
+
+              <p class="panel-error" data-error="organize-scan" role="alert" hidden></p>
+
+              <div class="blank-scan-result" data-role="organize-blank-result" hidden></div>
+
+              <hr class="settings-divider">
+
+              <div class="field">
+                <label class="field-label" for="organize-chunk">Tách mỗi N trang</label>
+                <div class="input-group">
+                  <input id="organize-chunk" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="2" maxlength="4" placeholder="2" aria-describedby="organize-chunk-preview">
+                  <span class="input-suffix">trang / file .zip</span>
+                </div>
+                <p class="field-hint" id="organize-chunk-preview" data-role="organize-chunk-preview">Dự kiến số file và dải trang sẽ hiện ở đây.</p>
+              </div>
+
+              <button class="btn btn-secondary btn-block" type="button" data-action="organize-split-chunk">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                Tách mỗi N trang (.zip)
+              </button>
+            </div>
+
             <div class="card settings-card organize-export">
               <div class="card-heading">
                 <h3>Xuất file</h3>
