@@ -1,0 +1,33 @@
+{
+  "name": "TNhan PDF Offline",
+  "short_name": "TNhan PDF",
+  "description": "Bộ công cụ PDF offline: gộp, sắp xếp, tách, xoay trang và chuyển đổi PDF – ảnh ngay trên trình duyệt.",
+  "lang": "vi",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07141c",
+  "theme_color": "#07141c",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
