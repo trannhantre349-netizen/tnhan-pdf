@@ -1,4 +1,4 @@
-const CACHE = "tnhan-pdf-v2";
+const CACHE = "tnhan-pdf-v3";
 
 const ASSETS = [
   "./index.html",
@@ -7,11 +7,25 @@ const ASSETS = [
   "./js/app.js",
   "./js/pdf-core.js",
   "./js/pdf-tools.js",
+  "./js/pdf-extra.js",
   "./manifest.webmanifest",
   "./icons/favicon.svg",
   "./icons/logo.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./icons/tools/merge.webp",
+  "./icons/tools/split.webp",
+  "./icons/tools/img-to-pdf.webp",
+  "./icons/tools/pdf-to-img.webp",
+  "./icons/tools/compress.webp",
+  "./icons/tools/stamp.webp",
+  "./icons/tools/redact.webp",
+  "./icons/tools/metadata.webp",
+  "./icons/tools/mix.webp",
+  "./icons/tools/crop.webp",
+  "./icons/tools/nup.webp",
+  "./icons/tools/extract.webp",
+  "./icons/tools/compare.webp",
   "./vendor/pdf-lib.min.js",
   "./vendor/jszip.min.js",
   "./vendor/pdf.min.mjs",

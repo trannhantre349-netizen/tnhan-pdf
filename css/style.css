@@ -2444,3 +2444,284 @@ h1 {
     justify-content: flex-start;
   }
 }
+
+/* ============================ Đợt 3 additions ============================ */
+
+/* Sticker tab icons (13 công cụ) */
+.tool-tabs {
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+}
+
+.tab-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-icon.is-sticker {
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--border);
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+html[data-theme="dark"] .tab-icon.is-sticker {
+  border-color: transparent;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.tool-tab[aria-selected="true"] .tab-icon.is-sticker {
+  border-color: transparent;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.tab-sticker {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.tab-icon.is-sticker .tab-fallback {
+  display: none;
+}
+
+.tab-icon.is-sticker.no-sticker .tab-sticker {
+  display: none;
+}
+
+.tab-icon.is-sticker.no-sticker .tab-fallback {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.tool-tab[aria-selected="true"] .tab-icon.is-sticker.no-sticker {
+  background: var(--primary-soft);
+}
+
+.tool-tab[aria-selected="true"] .tab-icon.is-sticker.no-sticker .tab-fallback {
+  color: var(--primary);
+}
+
+/* Chọn file A / B (mix, compare) */
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.pick-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.pick-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.pick-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.pick-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.pick-badge-b {
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.pick-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pick-copy strong {
+  font-size: 0.86rem;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pick-copy small {
+  color: var(--muted);
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Trích xuất văn bản */
+.extract-output {
+  margin: 0;
+  max-height: 460px;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* So sánh PDF */
+.compare-stage {
+  display: grid;
+  gap: 12px;
+}
+
+.compare-pane {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.compare-pane-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.compare-canvas-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--thumb-bg);
+}
+
+.compare-canvas-wrap canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
+}
+
+.compare-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 2px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.legend-swatch {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.legend-a {
+  background: #2f7ddb;
+}
+
+.legend-b {
+  background: #ef8b2c;
+}
+
+/* Trang trắng trong Sắp xếp */
+.page-card.is-blank .page-thumb {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.blank-page-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 120px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .tool-tabs {
+    grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .tool-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .compare-pane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .extract-output {
+    max-height: 320px;
+  }
+}
+
+@media (max-width: 400px) {
+  .tool-tabs {
+    gap: 7px;
+  }
+
+  .pick-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -239,6 +239,12 @@ function validateSpecs(specs) {
     throw userError("Cần giữ lại ít nhất một trang để xuất.");
   }
   specs.forEach((spec) => {
+    if (spec && spec.blank) {
+      if (!(Number.isFinite(spec.width) && spec.width > 0 && Number.isFinite(spec.height) && spec.height > 0)) {
+        throw userError("Trang trắng chưa có kích thước hợp lệ.");
+      }
+      return;
+    }
     if (!spec || !Number.isInteger(spec.sourceIndex) || spec.sourceIndex < 0) {
       throw userError("Danh sách trang không hợp lệ. Hãy chọn lại PDF.");
     }
@@ -252,19 +258,33 @@ function applyRotation(page, PDFLib, rotationDelta) {
 }
 
 async function appendSpecsToDoc(outputDoc, sourceDoc, specs, PDFLib) {
-  let copiedPages;
-  try {
-    copiedPages = await outputDoc.copyPages(
-      sourceDoc,
-      specs.map((spec) => spec.sourceIndex)
-    );
-  } catch (error) {
-    throw userError(`Không sao chép được trang: ${toFriendlyError(error).message}`);
+  let index = 0;
+  while (index < specs.length) {
+    const spec = specs[index];
+    if (spec && spec.blank) {
+      outputDoc.addPage([spec.width, spec.height]);
+      index += 1;
+      continue;
+    }
+    const run = [];
+    while (index < specs.length && !(specs[index] && specs[index].blank)) {
+      run.push(specs[index]);
+      index += 1;
+    }
+    let copiedPages;
+    try {
+      copiedPages = await outputDoc.copyPages(
+        sourceDoc,
+        run.map((item) => item.sourceIndex)
+      );
+    } catch (error) {
+      throw userError(`Không sao chép được trang: ${toFriendlyError(error).message}`);
+    }
+    copiedPages.forEach((page, pageIndex) => {
+      applyRotation(page, PDFLib, run[pageIndex].rotation || 0);
+      outputDoc.addPage(page);
+    });
   }
-  copiedPages.forEach((page, index) => {
-    applyRotation(page, PDFLib, specs[index].rotation || 0);
-    outputDoc.addPage(page);
-  });
 }
 
 export async function createOrganizedPdf(sourceBytes, specs, { onProgress, signal } = {}) {

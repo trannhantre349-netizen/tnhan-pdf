@@ -96,6 +96,27 @@
     <symbol id="i-restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
     </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+    </symbol>
+    <symbol id="i-blank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="3" width="16" height="18" rx="2" stroke-dasharray="3 3"/>
+    </symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/>
+    </symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>
+    </symbol>
+    <symbol id="i-extract" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/>
+    </symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/>
+    </symbol>
     <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>
     </symbol>
@@ -162,9 +183,9 @@
   <main class="app-shell">
     <section class="intro" aria-labelledby="page-title">
       <div class="intro-copy">
-        <p class="kicker">Bộ công cụ PDF · Đợt 2</p>
+        <p class="kicker">Bộ công cụ PDF · Đợt 3</p>
         <h1 id="page-title">PDF gọn nhẹ, xử lý ngay trên máy bạn.</h1>
-        <p class="intro-desc">Gộp, sắp xếp, tách, xoay trang, chuyển đổi PDF – ảnh, nén, đóng dấu, che thông tin và quản lý metadata. File được xử lý hoàn toàn trong trình duyệt, không tải lên máy chủ.</p>
+        <p class="intro-desc">Gộp, sắp xếp, tách, xoay trang, chuyển đổi PDF – ảnh, nén, đóng dấu, che thông tin, metadata, trộn xen kẽ, cắt lề, ghép N-up, trích xuất và so sánh PDF. File được xử lý hoàn toàn trong trình duyệt, không tải lên máy chủ.</p>
       </div>
       <ul class="intro-badges" aria-label="Cam kết riêng tư">
         <li><span class="badge-dot"></span>100% cục bộ</li>
@@ -175,36 +196,56 @@
 
     <div class="tool-tabs" role="tablist" aria-label="Chọn công cụ PDF">
       <button class="tool-tab" id="tab-merge" type="button" role="tab" aria-selected="true" aria-controls="panel-merge" data-tool="merge" tabindex="0">
-        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-merge"></use></svg></span>
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/merge.webp" alt="" width="40" height="40" data-tool-icon="merge" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-merge"></use></svg></span>
         <span class="tab-text"><strong>Gộp PDF</strong><small>Ghép nhiều file, đổi thứ tự</small></span>
       </button>
       <button class="tool-tab" id="tab-organize" type="button" role="tab" aria-selected="false" aria-controls="panel-organize" data-tool="organize" tabindex="-1">
-        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-layout"></use></svg></span>
-        <span class="tab-text"><strong>Sắp xếp &amp; Tách</strong><small>Xoay, xóa, đổi chỗ, tách trang</small></span>
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/split.webp" alt="" width="40" height="40" data-tool-icon="organize" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-layout"></use></svg></span>
+        <span class="tab-text"><strong>Sắp xếp &amp; Tách</strong><small>Xoay, xóa, nhân bản, tách trang</small></span>
       </button>
       <button class="tool-tab" id="tab-images" type="button" role="tab" aria-selected="false" aria-controls="panel-images" data-tool="images" tabindex="-1">
-        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg></span>
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/img-to-pdf.webp" alt="" width="40" height="40" data-tool-icon="images" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-image"></use></svg></span>
         <span class="tab-text"><strong>Ảnh → PDF</strong><small>JPG, PNG, WebP thành PDF</small></span>
       </button>
       <button class="tool-tab" id="tab-pdf2img" type="button" role="tab" aria-selected="false" aria-controls="panel-pdf2img" data-tool="pdf2img" tabindex="-1">
-        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-images"></use></svg></span>
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/pdf-to-img.webp" alt="" width="40" height="40" data-tool-icon="pdf2img" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-images"></use></svg></span>
         <span class="tab-text"><strong>PDF → Ảnh</strong><small>PNG hoặc JPG, đóng gói ZIP</small></span>
       </button>
       <button class="tool-tab" id="tab-compress" type="button" role="tab" aria-selected="false" aria-controls="panel-compress" data-tool="compress" tabindex="-1">
-        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-compress"></use></svg></span>
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/compress.webp" alt="" width="40" height="40" data-tool-icon="compress" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-compress"></use></svg></span>
         <span class="tab-text"><strong>Nén &amp; Trắng đen</strong><small>JPEG 40–90%, grayscale</small></span>
       </button>
       <button class="tool-tab" id="tab-watermark" type="button" role="tab" aria-selected="false" aria-controls="panel-watermark" data-tool="watermark" tabindex="-1">
-        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-stamp"></use></svg></span>
-        <span class="tab-text"><strong>Watermark &amp; Chữ ký</strong><small>Dấu chữ, số trang, chữ ký</small></span>
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/stamp.webp" alt="" width="40" height="40" data-tool-icon="watermark" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-stamp"></use></svg></span>
+        <span class="tab-text"><strong>Dấu &amp; Chữ ký</strong><small>Chữ, số trang, dấu nhanh, chữ ký</small></span>
       </button>
       <button class="tool-tab" id="tab-redact" type="button" role="tab" aria-selected="false" aria-controls="panel-redact" data-tool="redact" tabindex="-1">
-        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-redact"></use></svg></span>
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/redact.webp" alt="" width="40" height="40" data-tool-icon="redact" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-redact"></use></svg></span>
         <span class="tab-text"><strong>Che thông tin</strong><small>Khoanh đen, xuất dạng ảnh</small></span>
       </button>
       <button class="tool-tab" id="tab-meta" type="button" role="tab" aria-selected="false" aria-controls="panel-meta" data-tool="meta" tabindex="-1">
-        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg></span>
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/metadata.webp" alt="" width="40" height="40" data-tool-icon="meta" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-info"></use></svg></span>
         <span class="tab-text"><strong>Metadata &amp; Form</strong><small>Sửa/xóa metadata, flatten</small></span>
+      </button>
+      <button class="tool-tab" id="tab-mix" type="button" role="tab" aria-selected="false" aria-controls="panel-mix" data-tool="mix" tabindex="-1">
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/mix.webp" alt="" width="40" height="40" data-tool-icon="mix" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-shuffle"></use></svg></span>
+        <span class="tab-text"><strong>Trộn &amp; Đảo trang</strong><small>Xen kẽ A/B, đảo ngược trang</small></span>
+      </button>
+      <button class="tool-tab" id="tab-crop" type="button" role="tab" aria-selected="false" aria-controls="panel-crop" data-tool="crop" tabindex="-1">
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/crop.webp" alt="" width="40" height="40" data-tool-icon="crop" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-crop"></use></svg></span>
+        <span class="tab-text"><strong>Cắt lề &amp; Khổ giấy</strong><small>CropBox mm, đồng bộ A4/Letter</small></span>
+      </button>
+      <button class="tool-tab" id="tab-nup" type="button" role="tab" aria-selected="false" aria-controls="panel-nup" data-tool="nup" tabindex="-1">
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/nup.webp" alt="" width="40" height="40" data-tool-icon="nup" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-grid"></use></svg></span>
+        <span class="tab-text"><strong>Ghép N-up &amp; Chia đôi</strong><small>2/4 trang mỗi tờ, cắt đôi trang</small></span>
+      </button>
+      <button class="tool-tab" id="tab-extract" type="button" role="tab" aria-selected="false" aria-controls="panel-extract" data-tool="extract" tabindex="-1">
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/extract.webp" alt="" width="40" height="40" data-tool-icon="extract" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-extract"></use></svg></span>
+        <span class="tab-text"><strong>Trích xuất Text &amp; Ảnh</strong><small>Lấy văn bản, ảnh gốc thành ZIP</small></span>
+      </button>
+      <button class="tool-tab" id="tab-compare" type="button" role="tab" aria-selected="false" aria-controls="panel-compare" data-tool="compare" tabindex="-1">
+        <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/compare.webp" alt="" width="40" height="40" data-tool-icon="compare" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-compare"></use></svg></span>
+        <span class="tab-text"><strong>So sánh PDF</strong><small>Song song &amp; chồng lớp đổi màu</small></span>
       </button>
     </div>
 
@@ -307,6 +348,14 @@
             <div class="organizer-toolbar">
               <p class="summary-text" data-role="organize-summary"></p>
               <div class="toolbar-actions">
+                <button class="btn btn-ghost btn-sm" type="button" data-action="organize-blank-first">
+                  <svg class="icon" aria-hidden="true"><use href="#i-blank"></use></svg>
+                  Trang trắng đầu
+                </button>
+                <button class="btn btn-ghost btn-sm" type="button" data-action="organize-blank-last">
+                  <svg class="icon" aria-hidden="true"><use href="#i-blank"></use></svg>
+                  Trang trắng cuối
+                </button>
                 <button class="btn btn-ghost btn-sm" type="button" data-action="organize-rotate-all">
                   <svg class="icon" aria-hidden="true"><use href="#i-rotate-cw"></use></svg>
                   Xoay tất cả 90°
@@ -984,6 +1033,66 @@
                     </div>
                   </div>
 
+                  <div class="feature-block is-off" data-feature="watermark-quick">
+                    <label class="check-row check-row-strong">
+                      <input id="watermark-quick-enabled" type="checkbox">
+                      <span><strong>Đóng dấu nhanh / Hộp văn bản</strong><small>Mẫu sẵn: ĐÃ DUYỆT, BẢN SAO, NỘI BỘ, ĐÃ THANH TOÁN · kéo trên trang xem trước để đổi vị trí</small></span>
+                    </label>
+                    <div class="feature-body">
+                      <div class="form-grid form-grid-2">
+                        <div class="field">
+                          <label class="field-label" for="watermark-quick-preset">Mẫu dấu</label>
+                          <select id="watermark-quick-preset">
+                            <option value="DA_DUYET" selected>ĐÃ DUYỆT</option>
+                            <option value="BAN_SAO">BẢN SAO</option>
+                            <option value="NOI_BO">NỘI BỘ</option>
+                            <option value="DA_THANH_TOAN">ĐÃ THANH TOÁN</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label class="field-label" for="watermark-quick-color">Màu dấu</label>
+                          <input class="color-input" id="watermark-quick-color" type="color" value="#d0342c">
+                        </div>
+                        <div class="field">
+                          <label class="field-label" for="watermark-quick-ticket">Mã phiếu (tùy chọn)</label>
+                          <input id="watermark-quick-ticket" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="VD: PT-2026-018">
+                        </div>
+                        <div class="field">
+                          <label class="field-label" for="watermark-quick-position">Vị trí dấu</label>
+                          <select id="watermark-quick-position">
+                            <option value="top-left">Trên trái</option>
+                            <option value="top-center">Trên giữa</option>
+                            <option value="top-right">Trên phải</option>
+                            <option value="middle-left">Giữa trái</option>
+                            <option value="center">Chính giữa</option>
+                            <option value="middle-right">Giữa phải</option>
+                            <option value="bottom-left">Dưới trái</option>
+                            <option value="bottom-center">Dưới giữa</option>
+                            <option value="bottom-right" selected>Dưới phải</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <div class="field-label-row">
+                            <label class="field-label" for="watermark-quick-size">Kích thước</label>
+                            <output class="range-value" data-role="watermark-quick-size-value" for="watermark-quick-size">28%</output>
+                          </div>
+                          <input class="range-input" id="watermark-quick-size" type="range" min="14" max="60" step="2" value="28">
+                        </div>
+                        <div class="field">
+                          <div class="field-label-row">
+                            <label class="field-label" for="watermark-quick-opacity">Độ mờ</label>
+                            <output class="range-value" data-role="watermark-quick-opacity-value" for="watermark-quick-opacity">95%</output>
+                          </div>
+                          <input class="range-input" id="watermark-quick-opacity" type="range" min="30" max="100" step="5" value="95">
+                        </div>
+                      </div>
+                      <label class="check-row">
+                        <input id="watermark-quick-date" type="checkbox" checked>
+                        <span><strong>Kèm ngày hiện tại</strong><small>Thêm dòng “Ngày dd/mm/yyyy” bên dưới mẫu dấu</small></span>
+                      </label>
+                    </div>
+                  </div>
+
                   <div class="field">
                     <label class="field-label" for="watermark-name">Tên file xuất</label>
                     <div class="input-group">
@@ -1241,6 +1350,558 @@
                 </div>
                 <div class="result-slot" data-result="meta" aria-live="polite" hidden></div>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. MIX (INTERLEAVE / REVERSE) -->
+      <section class="tool-panel" id="panel-mix" role="tabpanel" aria-labelledby="tab-mix" data-panel="mix" tabindex="0" hidden>
+        <div class="merge-layout">
+          <div class="stack">
+            <div class="card settings-card">
+              <div class="card-heading">
+                <h2>Chọn hai file PDF</h2>
+                <p>Trộn xen kẽ hai mặt (mặt A + mặt B) hoặc đảo ngược thứ tự trang. Trang được sao chép nguyên vẹn nên vẫn giữ vector sắc nét.</p>
+              </div>
+              <div class="pick-grid">
+                <button class="pick-card" type="button" data-action="mix-pick-a">
+                  <span class="pick-badge">A</span>
+                  <span class="pick-copy">
+                    <strong>PDF A</strong>
+                    <small data-role="mix-a-name">Chưa chọn file</small>
+                  </span>
+                </button>
+                <button class="pick-card" type="button" data-action="mix-pick-b">
+                  <span class="pick-badge">B</span>
+                  <span class="pick-copy">
+                    <strong>PDF B</strong>
+                    <small data-role="mix-b-name">Chưa chọn file</small>
+                  </span>
+                </button>
+              </div>
+              <input class="sr-only" id="mix-a-input" type="file" accept="application/pdf,.pdf">
+              <input class="sr-only" id="mix-b-input" type="file" accept="application/pdf,.pdf">
+              <p class="field-hint">Chế độ trộn xen kẽ cần đủ cả A và B; chế độ đảo ngược chỉ dùng file A.</p>
+            </div>
+          </div>
+
+          <aside class="stack">
+            <div class="card settings-card" id="mix-settings">
+              <div class="card-heading">
+                <h2>Thiết lập trộn</h2>
+                <p>Chọn chế độ và thứ tự trang trước khi xuất.</p>
+              </div>
+              <fieldset class="option-group">
+                <legend class="field-label">Chế độ</legend>
+                <div class="segmented cols-2">
+                  <label><input class="sr-only" type="radio" name="mix-mode" value="interleave" checked><span class="segment"><strong>Trộn xen kẽ</strong><small>A + B hai mặt</small></span></label>
+                  <label><input class="sr-only" type="radio" name="mix-mode" value="reverse"><span class="segment"><strong>Đảo ngược</strong><small>1 PDF, cuối → đầu</small></span></label>
+                </div>
+              </fieldset>
+              <div data-feature="mix-interleave">
+                <fieldset class="option-group">
+                  <legend class="field-label">Thứ tự mặt</legend>
+                  <div class="segmented cols-2">
+                    <label><input class="sr-only" type="radio" name="mix-order" value="odd-first" checked><span class="segment"><strong>Lẻ trước</strong><small>A ở trang lẻ</small></span></label>
+                    <label><input class="sr-only" type="radio" name="mix-order" value="even-first"><span class="segment"><strong>Chẵn trước</strong><small>B ở trang lẻ</small></span></label>
+                  </div>
+                </fieldset>
+                <label class="check-row">
+                  <input id="mix-reverse-b" type="checkbox">
+                  <span><strong>Đảo ngược file B</strong><small>Dùng khi mặt sau in ngược thứ tự trang</small></span>
+                </label>
+              </div>
+              <div class="ram-note" data-feature="mix-reverse" role="note" hidden>
+                <svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg>
+                <div>
+                  <p>Đảo ngược lấy file A và sắp xếp lại theo thứ tự từ trang cuối lên trang đầu.</p>
+                  <p class="ram-note-sub">Hữu ích khi scan hai mặt bị ngược chiều hoặc cần đảo thứ tự tài liệu.</p>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="mix-name">Tên file xuất</label>
+                <div class="input-group">
+                  <input id="mix-name" type="text" value="tai-lieu-tron" maxlength="80" autocomplete="off" spellcheck="false" placeholder="tai-lieu-tron">
+                  <span class="input-suffix">.pdf</span>
+                </div>
+              </div>
+              <p class="summary-line" data-role="mix-summary">Chọn PDF A và PDF B để trộn xen kẽ hai mặt.</p>
+              <button class="btn btn-primary btn-lg btn-block" type="button" data-action="generate" data-tool="mix" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg>
+                <span>Trộn &amp; xuất PDF</span>
+              </button>
+              <p class="panel-error" data-error="mix" role="alert" hidden></p>
+              <div class="progress" data-progress="mix" hidden>
+                <progress max="100" value="0"></progress>
+                <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+              </div>
+            </div>
+            <div class="result-slot" data-result="mix" aria-live="polite" hidden></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 10. CROP / RESIZE -->
+      <section class="tool-panel" id="panel-crop" role="tabpanel" aria-labelledby="tab-crop" data-panel="crop" tabindex="0" hidden>
+        <div class="stack">
+          <div id="crop-dropzone-wrap">
+            <button class="dropzone" type="button" data-dropzone="crop">
+              <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-crop"></use></svg></span>
+              <span class="dz-title">Chọn một PDF để cắt lề / đồng bộ khổ</span>
+              <span class="dz-sub">hoặc kéo thả file PDF vào đây — cắt CropBox theo mm hoặc đổi về A4 / Letter / A5</span>
+              <span class="dz-hint" data-limit-hint="pdf"></span>
+            </button>
+            <input class="sr-only" id="crop-input" type="file" accept="application/pdf,.pdf">
+          </div>
+
+          <div class="loading-card card" id="crop-loading" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>Đang đọc PDF…</strong>
+              <p data-role="crop-loading-text">Chuẩn bị trang xem trước.</p>
+            </div>
+          </div>
+
+          <p class="panel-error" data-error="crop-load" role="alert" hidden></p>
+
+          <div id="crop-workspace" class="stack" hidden>
+            <div class="card doc-bar">
+              <div class="doc-identity">
+                <span class="file-badge file-badge-pdf" aria-hidden="true">PDF</span>
+                <div class="doc-copy">
+                  <strong data-role="doc-name"></strong>
+                  <span data-role="doc-detail"></span>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="crop-replace">
+                <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+                Đổi PDF khác
+              </button>
+            </div>
+
+            <div class="merge-layout">
+              <div class="card preview-card">
+                <div class="preview-toolbar">
+                  <button class="icon-btn" type="button" data-action="crop-prev" aria-label="Trang trước" title="Trang trước">
+                    <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+                  </button>
+                  <span class="preview-page-label" data-role="crop-page-label">Trang 1 / 1</span>
+                  <button class="icon-btn" type="button" data-action="crop-next" aria-label="Trang sau" title="Trang sau">
+                    <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                  </button>
+                </div>
+                <div class="preview-box" id="crop-preview">
+                  <span class="thumb-placeholder">Đang tải trang xem trước…</span>
+                </div>
+                <p class="field-hint">Vùng tô đỏ là phần sẽ bị cắt bỏ theo CropBox. Quy đổi 1 mm = 2,835 pt và luôn giữ tối thiểu để trang không âm.</p>
+              </div>
+
+              <div class="stack">
+                <div class="card settings-card" id="crop-settings">
+                  <div class="card-heading">
+                    <h2>Cắt lề &amp; đồng bộ khổ giấy</h2>
+                    <p>Cắt lề chỉ đổi CropBox (giữ nguyên nội dung gốc); đồng bộ khổ vẽ lại trang theo khổ mới và giữ vector sắc nét.</p>
+                  </div>
+                  <fieldset class="option-group">
+                    <legend class="field-label">Chế độ</legend>
+                    <div class="segmented cols-2">
+                      <label><input class="sr-only" type="radio" name="crop-mode" value="margins" checked><span class="segment"><strong>Cắt lề (mm)</strong><small>Ghi CropBox mới</small></span></label>
+                      <label><input class="sr-only" type="radio" name="crop-mode" value="resize"><span class="segment"><strong>Đồng bộ khổ</strong><small>A4 · Letter · A5</small></span></label>
+                    </div>
+                  </fieldset>
+
+                  <div data-feature="crop-margins">
+                    <div class="form-grid">
+                      <div class="field">
+                        <label class="field-label" for="crop-top">Lề trên (mm)</label>
+                        <input id="crop-top" type="number" min="0" max="200" step="0.5" value="0">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="crop-bottom">Lề dưới (mm)</label>
+                        <input id="crop-bottom" type="number" min="0" max="200" step="0.5" value="0">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="crop-left">Lề trái (mm)</label>
+                        <input id="crop-left" type="number" min="0" max="200" step="0.5" value="0">
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="crop-right">Lề phải (mm)</label>
+                        <input id="crop-right" type="number" min="0" max="200" step="0.5" value="0">
+                      </div>
+                    </div>
+                    <fieldset class="option-group">
+                      <legend class="field-label">Áp dụng cho</legend>
+                      <div class="segmented cols-3">
+                        <label><input class="sr-only" type="radio" name="crop-apply" value="all" checked><span class="segment"><strong>Tất cả</strong><small>Mọi trang</small></span></label>
+                        <label><input class="sr-only" type="radio" name="crop-apply" value="odd"><span class="segment"><strong>Chỉ lẻ</strong><small>1, 3, 5…</small></span></label>
+                        <label><input class="sr-only" type="radio" name="crop-apply" value="even"><span class="segment"><strong>Chỉ chẵn</strong><small>2, 4, 6…</small></span></label>
+                      </div>
+                    </fieldset>
+                  </div>
+
+                  <div data-feature="crop-resize" hidden>
+                    <div class="field">
+                      <label class="field-label" for="crop-size">Khổ giấy đích</label>
+                      <select id="crop-size">
+                        <option value="a4" selected>A4 · 210 × 297 mm</option>
+                        <option value="letter">Letter · 216 × 279 mm</option>
+                        <option value="a5">A5 · 148 × 210 mm</option>
+                      </select>
+                    </div>
+                    <fieldset class="option-group">
+                      <legend class="field-label">Hướng trang</legend>
+                      <div class="segmented cols-3">
+                        <label><input class="sr-only" type="radio" name="crop-orient" value="portrait" checked><span class="segment"><strong>Dọc</strong><small>Portrait</small></span></label>
+                        <label><input class="sr-only" type="radio" name="crop-orient" value="landscape"><span class="segment"><strong>Ngang</strong><small>Landscape</small></span></label>
+                        <label><input class="sr-only" type="radio" name="crop-orient" value="auto"><span class="segment"><strong>Tự giữ</strong><small>Theo trang gốc</small></span></label>
+                      </div>
+                    </fieldset>
+                    <div class="field">
+                      <label class="field-label" for="crop-binding">Lề đóng gáy (mm)</label>
+                      <input id="crop-binding" type="number" min="0" max="60" step="1" value="0">
+                      <p class="field-hint">Chừa đều hai bên trái/phải để đóng gáy; nội dung được thu nhỏ vừa khổ.</p>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label" for="crop-name">Tên file xuất</label>
+                    <div class="input-group">
+                      <input id="crop-name" type="text" value="tai-lieu-cat-le" maxlength="80" autocomplete="off" spellcheck="false" placeholder="tai-lieu-cat-le">
+                      <span class="input-suffix">.pdf</span>
+                    </div>
+                  </div>
+                  <p class="summary-line" data-role="crop-summary">Chưa có PDF nào được chọn.</p>
+                  <button class="btn btn-primary btn-lg btn-block" type="button" data-action="generate" data-tool="crop" disabled>
+                    <svg class="icon" aria-hidden="true"><use href="#i-crop"></use></svg>
+                    <span>Xử lý &amp; xuất PDF</span>
+                  </button>
+                  <p class="panel-error" data-error="crop" role="alert" hidden></p>
+                  <div class="progress" data-progress="crop" hidden>
+                    <progress max="100" value="0"></progress>
+                    <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+                  </div>
+                </div>
+                <div class="result-slot" data-result="crop" aria-live="polite" hidden></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. N-UP / SPLIT PAGE -->
+      <section class="tool-panel" id="panel-nup" role="tabpanel" aria-labelledby="tab-nup" data-panel="nup" tabindex="0" hidden>
+        <div class="stack">
+          <div id="nup-dropzone-wrap">
+            <button class="dropzone" type="button" data-dropzone="nup">
+              <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg></span>
+              <span class="dz-title">Chọn một PDF để ghép N-up / chia đôi trang</span>
+              <span class="dz-sub">hoặc kéo thả file PDF vào đây — ghép 2 hoặc 4 trang mỗi tờ, hoặc cắt đôi từng trang</span>
+              <span class="dz-hint" data-limit-hint="pdf"></span>
+            </button>
+            <input class="sr-only" id="nup-input" type="file" accept="application/pdf,.pdf">
+          </div>
+
+          <div class="loading-card card" id="nup-loading" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>Đang đọc PDF…</strong>
+              <p data-role="nup-loading-text">Chuẩn bị ghép trang.</p>
+            </div>
+          </div>
+
+          <p class="panel-error" data-error="nup-load" role="alert" hidden></p>
+
+          <div id="nup-workspace" class="stack" hidden>
+            <div class="card doc-bar">
+              <div class="doc-identity">
+                <span class="file-badge file-badge-pdf" aria-hidden="true">PDF</span>
+                <div class="doc-copy">
+                  <strong data-role="doc-name"></strong>
+                  <span data-role="doc-detail"></span>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="nup-replace">
+                <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+                Đổi PDF khác
+              </button>
+            </div>
+
+            <div class="card settings-card" id="nup-settings">
+              <div class="card-heading">
+                <h2>Ghép N-up &amp; chia đôi trang</h2>
+                <p>Ghép nhiều trang nhỏ lên một tờ giấy, hoặc cắt mỗi trang thành hai nửa. Trang được vẽ lại bằng vector nên chữ vẫn sắc nét.</p>
+              </div>
+              <fieldset class="option-group">
+                <legend class="field-label">Chế độ</legend>
+                <div class="segmented cols-2">
+                  <label><input class="sr-only" type="radio" name="nup-mode" value="nup" checked><span class="segment"><strong>Ghép N-up</strong><small>Nhiều trang / tờ</small></span></label>
+                  <label><input class="sr-only" type="radio" name="nup-mode" value="split"><span class="segment"><strong>Chia đôi trang</strong><small>1 trang → 2 nửa</small></span></label>
+                </div>
+              </fieldset>
+
+              <div data-feature="nup-compose">
+                <fieldset class="option-group">
+                  <legend class="field-label">Số trang mỗi tờ</legend>
+                  <div class="segmented cols-2">
+                    <label><input class="sr-only" type="radio" name="nup-per" value="2" checked><span class="segment"><strong>2 trang</strong><small>1 hàng × 2 cột</small></span></label>
+                    <label><input class="sr-only" type="radio" name="nup-per" value="4"><span class="segment"><strong>4 trang</strong><small>Lưới 2 × 2</small></span></label>
+                  </div>
+                </fieldset>
+                <div class="field">
+                  <label class="field-label" for="nup-size">Khổ tờ</label>
+                  <select id="nup-size">
+                    <option value="a4" selected>A4 · 210 × 297 mm</option>
+                    <option value="letter">Letter · 216 × 279 mm</option>
+                  </select>
+                </div>
+                <fieldset class="option-group">
+                  <legend class="field-label">Hướng tờ</legend>
+                  <div class="segmented cols-2">
+                    <label><input class="sr-only" type="radio" name="nup-orient" value="portrait" checked><span class="segment"><strong>Dọc</strong><small>Portrait</small></span></label>
+                    <label><input class="sr-only" type="radio" name="nup-orient" value="landscape"><span class="segment"><strong>Ngang</strong><small>Landscape</small></span></label>
+                  </div>
+                </fieldset>
+                <div class="form-grid">
+                  <div class="field">
+                    <label class="field-label" for="nup-margin">Lề tờ (mm)</label>
+                    <input id="nup-margin" type="number" min="0" max="40" step="1" value="10">
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="nup-gap">Khoảng cách (mm)</label>
+                    <input id="nup-gap" type="number" min="0" max="30" step="1" value="6">
+                  </div>
+                </div>
+                <label class="check-row">
+                  <input id="nup-border" type="checkbox">
+                  <span><strong>Vẽ đường viền mảnh</strong><small>Kẻ khung mỗi ô cho dễ cắt</small></span>
+                </label>
+              </div>
+
+              <div data-feature="nup-split" hidden>
+                <fieldset class="option-group">
+                  <legend class="field-label">Chia theo</legend>
+                  <div class="segmented cols-2">
+                    <label><input class="sr-only" type="radio" name="nup-split-axis" value="vertical" checked><span class="segment"><strong>Dọc</strong><small>A3 → 2 × A4 dọc</small></span></label>
+                    <label><input class="sr-only" type="radio" name="nup-split-axis" value="horizontal"><span class="segment"><strong>Ngang</strong><small>Cắt ngang giữa trang</small></span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="option-group">
+                  <legend class="field-label">Thứ tự nửa</legend>
+                  <div class="segmented cols-2">
+                    <label><input class="sr-only" type="radio" name="nup-split-order" value="ltr" checked><span class="segment"><strong>Trái → Phải</strong><small>Nửa trái trước</small></span></label>
+                    <label><input class="sr-only" type="radio" name="nup-split-order" value="rtl"><span class="segment"><strong>Phải → Trái</strong><small>Nửa phải trước</small></span></label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="nup-name">Tên file xuất</label>
+                <div class="input-group">
+                  <input id="nup-name" type="text" value="tai-lieu-ghep-trang" maxlength="80" autocomplete="off" spellcheck="false" placeholder="tai-lieu-ghep-trang">
+                  <span class="input-suffix">.pdf</span>
+                </div>
+              </div>
+              <p class="summary-line" data-role="nup-summary">Chưa có PDF nào được chọn.</p>
+              <button class="btn btn-primary btn-lg btn-block" type="button" data-action="generate" data-tool="nup" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg>
+                <span>Ghép / chia &amp; xuất PDF</span>
+              </button>
+              <p class="panel-error" data-error="nup" role="alert" hidden></p>
+              <div class="progress" data-progress="nup" hidden>
+                <progress max="100" value="0"></progress>
+                <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+              </div>
+            </div>
+            <div class="result-slot" data-result="nup" aria-live="polite" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. EXTRACT TEXT & IMAGES -->
+      <section class="tool-panel" id="panel-extract" role="tabpanel" aria-labelledby="tab-extract" data-panel="extract" tabindex="0" hidden>
+        <div class="stack">
+          <div id="extract-dropzone-wrap">
+            <button class="dropzone" type="button" data-dropzone="extract">
+              <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-extract"></use></svg></span>
+              <span class="dz-title">Chọn một PDF để trích xuất</span>
+              <span class="dz-sub">hoặc kéo thả file PDF vào đây — lấy văn bản (.txt/.md) hoặc ảnh gốc nhúng sẵn (.zip)</span>
+              <span class="dz-hint" data-limit-hint="pdf"></span>
+            </button>
+            <input class="sr-only" id="extract-input" type="file" accept="application/pdf,.pdf">
+          </div>
+
+          <div class="loading-card card" id="extract-loading" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>Đang đọc PDF…</strong>
+              <p data-role="extract-loading-text">Chuẩn bị đọc văn bản và ảnh.</p>
+            </div>
+          </div>
+
+          <p class="panel-error" data-error="extract-load" role="alert" hidden></p>
+
+          <div id="extract-workspace" class="stack" hidden>
+            <div class="card doc-bar">
+              <div class="doc-identity">
+                <span class="file-badge file-badge-pdf" aria-hidden="true">PDF</span>
+                <div class="doc-copy">
+                  <strong data-role="doc-name"></strong>
+                  <span data-role="doc-detail"></span>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="extract-replace">
+                <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+                Đổi PDF khác
+              </button>
+            </div>
+
+            <div class="merge-layout">
+              <div class="card preview-card">
+                <div class="card-heading">
+                  <h2>Xem trước văn bản</h2>
+                  <p data-role="extract-output-hint" hidden>Nội dung hiển thị dạng văn bản thuần (textContent), không chạy HTML.</p>
+                </div>
+                <pre class="extract-output" id="extract-output" tabindex="0">Bấm “Xem trước văn bản” để đọc nội dung PDF.</pre>
+              </div>
+
+              <div class="stack">
+                <div class="card settings-card" id="extract-settings">
+                  <div class="card-heading">
+                    <h2>Trích xuất Text &amp; Ảnh</h2>
+                    <p>Văn bản lấy qua PDF.js và hiển thị an toàn; ảnh lấy từ đối tượng nhúng sẵn trong PDF rồi đóng gói ZIP.</p>
+                  </div>
+                  <fieldset class="option-group">
+                    <legend class="field-label">Nội dung</legend>
+                    <div class="segmented cols-2">
+                      <label><input class="sr-only" type="radio" name="extract-mode" value="text" checked><span class="segment"><strong>Văn bản</strong><small>.txt hoặc .md</small></span></label>
+                      <label><input class="sr-only" type="radio" name="extract-mode" value="images"><span class="segment"><strong>Ảnh gốc</strong><small>Đóng gói .zip</small></span></label>
+                    </div>
+                  </fieldset>
+
+                  <div data-feature="extract-text">
+                    <div class="field">
+                      <label class="field-label" for="extract-format">Định dạng file</label>
+                      <select id="extract-format">
+                        <option value="txt" selected>Văn bản thuần (.txt)</option>
+                        <option value="md">Markdown (.md)</option>
+                      </select>
+                    </div>
+                    <label class="check-row">
+                      <input id="extract-page-break" type="checkbox" checked>
+                      <span><strong>Phân cách theo trang</strong><small>Thêm dòng “=== Trang n ===” giữa các trang</small></span>
+                    </label>
+                    <button class="btn btn-ghost btn-sm" type="button" data-action="extract-preview">
+                      <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+                      Xem trước văn bản
+                    </button>
+                  </div>
+
+                  <div data-feature="extract-images" hidden>
+                    <div class="ram-note" role="note">
+                      <svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg>
+                      <div>
+                        <p>Chỉ trích ảnh bitmap được nhúng sẵn trong PDF. Ảnh vector, hình vẽ hay lớp chữ không được xuất.</p>
+                        <p class="ram-note-sub">Ảnh không hỗ trợ định dạng sẽ bị bỏ qua và báo lại số lượng đã xuất được.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label" for="extract-name">Tên file xuất</label>
+                    <div class="input-group">
+                      <input id="extract-name" type="text" value="tai-lieu-trich-xuat" maxlength="80" autocomplete="off" spellcheck="false" placeholder="tai-lieu-trich-xuat">
+                      <span class="input-suffix">.txt / .zip</span>
+                    </div>
+                  </div>
+                  <p class="summary-line" data-role="extract-summary">Chưa có PDF nào được chọn.</p>
+                  <button class="btn btn-primary btn-lg btn-block" type="button" data-action="generate" data-tool="extract" disabled>
+                    <svg class="icon" aria-hidden="true"><use href="#i-extract"></use></svg>
+                    <span data-role="extract-action-label">Tải văn bản</span>
+                  </button>
+                  <p class="panel-error" data-error="extract" role="alert" hidden></p>
+                  <div class="progress" data-progress="extract" hidden>
+                    <progress max="100" value="0"></progress>
+                    <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+                  </div>
+                </div>
+                <div class="result-slot" data-result="extract" aria-live="polite" hidden></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 13. COMPARE (SIDE BY SIDE / OVERLAY) -->
+      <section class="tool-panel" id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" data-panel="compare" tabindex="0" hidden>
+        <div class="stack">
+          <div class="card settings-card">
+            <div class="card-heading">
+              <h2>Chọn hai file PDF</h2>
+              <p>Nạp PDF A và PDF B rồi chuyển trang để đối chiếu trực quan. Không tạo file xuất, mọi thứ diễn ra trên máy bạn.</p>
+            </div>
+            <div class="pick-grid">
+              <button class="pick-card" type="button" data-action="compare-pick-a">
+                <span class="pick-badge pick-badge-a">A</span>
+                <span class="pick-copy">
+                  <strong>PDF A</strong>
+                  <small data-role="compare-a-name">Chưa chọn file</small>
+                </span>
+              </button>
+              <button class="pick-card" type="button" data-action="compare-pick-b">
+                <span class="pick-badge pick-badge-b">B</span>
+                <span class="pick-copy">
+                  <strong>PDF B</strong>
+                  <small data-role="compare-b-name">Chưa chọn file</small>
+                </span>
+              </button>
+            </div>
+            <input class="sr-only" id="compare-a-input" type="file" accept="application/pdf,.pdf">
+            <input class="sr-only" id="compare-b-input" type="file" accept="application/pdf,.pdf">
+          </div>
+
+          <div class="card settings-card" id="compare-settings">
+            <div class="card-heading">
+              <h2>Chế độ so sánh</h2>
+              <p>Song song xem hai bản cạnh nhau; chồng lớp tô màu vùng lệch (xanh cho A, cam cho B).</p>
+            </div>
+            <fieldset class="option-group">
+              <legend class="field-label">Chế độ</legend>
+              <div class="segmented cols-2">
+                <label><input class="sr-only" type="radio" name="compare-mode" value="side" checked><span class="segment"><strong>Song song</strong><small>A và B cạnh nhau</small></span></label>
+                <label><input class="sr-only" type="radio" name="compare-mode" value="overlay"><span class="segment"><strong>Chồng lớp</strong><small>Đổi màu vùng lệch</small></span></label>
+              </div>
+            </fieldset>
+            <div class="field">
+              <div class="field-label-row">
+                <label class="field-label" for="compare-zoom">Thu phóng</label>
+                <output class="range-value" data-role="compare-zoom-value" for="compare-zoom">100%</output>
+              </div>
+              <input class="range-input" id="compare-zoom" type="range" min="0.5" max="2" step="0.1" value="1">
+            </div>
+            <div class="preview-toolbar">
+              <button class="icon-btn" type="button" data-action="compare-prev" aria-label="Trang trước" title="Trang trước">
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+              </button>
+              <span class="preview-page-label" data-role="compare-page-label">Trang 1 / 1</span>
+              <button class="icon-btn" type="button" data-action="compare-next" aria-label="Trang sau" title="Trang sau">
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+              </button>
+            </div>
+            <p class="summary-line" data-role="compare-summary">Chọn đủ PDF A và PDF B để bắt đầu so sánh.</p>
+            <div class="compare-legend">
+              <span class="legend-item"><span class="legend-swatch legend-a"></span>A (xanh)</span>
+              <span class="legend-item"><span class="legend-swatch legend-b"></span>B (cam)</span>
+            </div>
+          </div>
+
+          <div class="compare-stage" id="compare-stage">
+            <div class="compare-pane" data-role="compare-side-pane">
+              <div class="compare-canvas-wrap"><canvas id="compare-canvas-a" aria-label="Trang PDF A" hidden></canvas></div>
+              <div class="compare-canvas-wrap"><canvas id="compare-canvas-b" aria-label="Trang PDF B" hidden></canvas></div>
+            </div>
+            <div class="compare-pane compare-pane-single" data-role="compare-overlay-pane" hidden>
+              <div class="compare-canvas-wrap"><canvas id="compare-canvas-overlay" aria-label="Trang chồng lớp"></canvas></div>
             </div>
           </div>
         </div>

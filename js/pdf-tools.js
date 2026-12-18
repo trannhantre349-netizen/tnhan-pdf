@@ -7,6 +7,13 @@ const NUMBER_FORMAT_PLAIN = "plain";
 const STAMP_MARGIN = 24;
 const SIGNATURE_MARGIN = 24;
 const NUMBER_MARGIN = 18;
+const QUICK_STAMP_MARGIN = 22;
+const QUICK_PRESETS = {
+  DA_DUYET: "ĐÃ DUYỆT",
+  BAN_SAO: "BẢN SAO",
+  NOI_BO: "NỘI BỘ",
+  DA_THANH_TOAN: "ĐÃ THANH TOÁN",
+};
 const SIGN_ALPHA_THRESHOLD = 24;
 const PDF_MIME = "application/pdf";
 
@@ -38,6 +45,9 @@ const adv = {
     signDrawing: false,
     signLastPoint: null,
     signStrokeColor: "#102a43",
+    quickPos: null,
+    quickDrag: false,
+    quickCache: null,
   },
   redact: {
     file: null,
@@ -719,6 +729,164 @@ async function renderTextToPng(text, { color = "#000000", weight = 700 } = {}) {
   return { bytes, width, height, fontPx };
 }
 
+function quickPresetLabel(value) {
+  return QUICK_PRESETS[value] || QUICK_PRESETS.DA_DUYET;
+}
+
+function quickDateText(date) {
+  const d = date || new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+function getQuickStampLines(quick) {
+  const lines = [quickPresetLabel(quick.preset)];
+  if (quick.date) lines.push(`Ngày ${quickDateText()}`);
+  if (quick.ticket) lines.push(`Mã phiếu: ${quick.ticket}`);
+  return lines;
+}
+
+function measureQuickStamp(lines) {
+  const probe = document.createElement("canvas");
+  const c = probe.getContext("2d");
+  if (!c) return null;
+  const main = String(lines[0] || "ĐÃ DUYỆT");
+  const subs = lines.slice(1).map((text) => String(text || ""));
+  const mainFontPx = 68;
+  const subFontPx = 34;
+  c.font = `800 ${mainFontPx}px ${TEXT_FONT_FAMILY}`;
+  const mainW = c.measureText(main).width;
+  c.font = `600 ${subFontPx}px ${TEXT_FONT_FAMILY}`;
+  const subMetrics = subs.map((text) => ({ text, width: c.measureText(text).width }));
+  const contentW = Math.max(mainW, ...subMetrics.map((item) => item.width), 120);
+  const mainH = 84;
+  const subH = 42;
+  const subGap = 12;
+  const lineGap = 6;
+  const pad = 30;
+  const border = 7;
+  const subTotal = subs.length
+    ? subGap + subs.length * subH + (subs.length - 1) * lineGap
+    : 0;
+  const contentH = mainH + subTotal;
+  const width = Math.ceil(contentW + pad * 2 + border * 2);
+  const height = Math.ceil(contentH + pad * 2 + border * 2);
+  return {
+    width,
+    height,
+    aspect: width / Math.max(1, height),
+    main,
+    mainFontPx,
+    mainH,
+    subMetrics,
+    subFontPx,
+    subH,
+    subGap,
+    lineGap,
+    pad,
+    border,
+    contentH,
+  };
+}
+
+function roundRectPath(c, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + radius, y);
+  c.lineTo(x + w - radius, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + radius);
+  c.lineTo(x + w, y + h - radius);
+  c.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  c.lineTo(x + radius, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - radius);
+  c.lineTo(x, y + radius);
+  c.quadraticCurveTo(x, y, x + radius, y);
+  c.closePath();
+}
+
+function paintQuickStampInto(c, metrics, color) {
+  const { width, height, border, pad, mainH, subMetrics, subH, subGap, lineGap } = metrics;
+  c.save();
+  c.strokeStyle = color;
+  c.lineJoin = "round";
+  roundRectPath(c, border * 0.75, border * 0.75, width - border * 1.5, height - border * 1.5, 18);
+  c.lineWidth = border;
+  c.stroke();
+  const inner = border + 6;
+  roundRectPath(c, inner, inner, width - inner * 2, height - inner * 2, 13);
+  c.lineWidth = 2.4;
+  c.globalAlpha *= 0.85;
+  c.stroke();
+  c.globalAlpha /= 0.85;
+  c.fillStyle = color;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  const cx = width / 2;
+  const top = border + pad;
+  c.font = `800 ${metrics.mainFontPx}px ${TEXT_FONT_FAMILY}`;
+  c.fillText(metrics.main, cx, top + mainH / 2);
+  let y = top + mainH + subGap;
+  c.font = `600 ${metrics.subFontPx}px ${TEXT_FONT_FAMILY}`;
+  subMetrics.forEach((item) => {
+    c.fillText(item.text, cx, y + subH / 2);
+    y += subH + lineGap;
+  });
+  c.restore();
+}
+
+async function renderQuickStampPng(lines, color) {
+  const metrics = measureQuickStamp(lines);
+  if (!metrics) throw userError("Trình duyệt không hỗ trợ canvas để vẽ dấu nhanh.");
+  const scale = clamp(1000 / Math.max(1, metrics.width), 1, 2);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(2, Math.round(metrics.width * scale));
+  canvas.height = Math.max(2, Math.round(metrics.height * scale));
+  const c = canvas.getContext("2d");
+  if (!c) throw userError("Trình duyệt không hỗ trợ canvas để vẽ dấu nhanh.");
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.save();
+  c.scale(scale, scale);
+  paintQuickStampInto(c, metrics, color || "#d0342c");
+  c.restore();
+  const blob = await canvasToBlob(canvas, "image/png");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  freeCanvas(canvas);
+  return { bytes, width: canvas.width, height: canvas.height, aspect: metrics.aspect, metrics };
+}
+
+function placeQuickStamp(quick, vw, vh, width, height) {
+  if (quick.center) {
+    const cx = clamp(quick.center.x, 0.03, 0.97) * vw;
+    const cy = clamp(quick.center.y, 0.03, 0.97) * vh;
+    return { x: cx - width / 2, y: cy - height / 2, cx, cy };
+  }
+  const pos = placeInGrid(quick.position, vw, vh, width, height, QUICK_STAMP_MARGIN);
+  return { x: pos.x, y: pos.y, cx: pos.x + width / 2, cy: pos.y + height / 2 };
+}
+
+function buildQuickStampCanvas(lines, color) {
+  const metrics = measureQuickStamp(lines);
+  if (!metrics) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(2, Math.round(metrics.width));
+  canvas.height = Math.max(2, Math.round(metrics.height));
+  const c = canvas.getContext("2d");
+  if (!c) return null;
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  paintQuickStampInto(c, metrics, color);
+  return canvas;
+}
+
+function getQuickPreviewCanvas(quick) {
+  const lines = getQuickStampLines(quick);
+  const key = `${lines.join("|")}#${quick.color}`;
+  const wm = adv.watermark;
+  if (wm.quickCache && wm.quickCache.key === key) return wm.quickCache.canvas;
+  const canvas = buildQuickStampCanvas(lines, quick.color);
+  wm.quickCache = canvas ? { key, canvas } : null;
+  return canvas;
+}
+
 function readWatermarkOptions() {
   const numOf = (selector, fallback) => {
     const node = $(selector);
@@ -764,13 +932,24 @@ function readWatermarkOptions() {
       sizePct: clamp(numOf("#watermark-sign-size", 30), 10, 70),
       opacity: clamp(numOf("#watermark-sign-opacity", 100), 30, 100) / 100,
     },
+    quick: {
+      enabled: checked("#watermark-quick-enabled"),
+      preset: valOf("#watermark-quick-preset") || "DA_DUYET",
+      date: checked("#watermark-quick-date"),
+      ticket: String(valOf("#watermark-quick-ticket")).trim(),
+      color: valOf("#watermark-quick-color") || "#d0342c",
+      position: valOf("#watermark-quick-position") || "bottom-right",
+      sizePct: clamp(numOf("#watermark-quick-size", 28), 14, 60),
+      opacity: clamp(numOf("#watermark-quick-opacity", 95), 30, 100) / 100,
+      center: adv.watermark.quickPos ? { ...adv.watermark.quickPos } : null,
+    },
   };
 }
 
 function validateWatermarkOptions(options, numPages, currentPage) {
-  const { text, stamp, number, signature } = options;
-  if (!text.enabled && !stamp.enabled && !number.enabled && !signature.enabled) {
-    return "Hãy bật ít nhất một thành phần: watermark chữ, dấu PNG, số trang hoặc chữ ký.";
+  const { text, stamp, number, signature, quick } = options;
+  if (!text.enabled && !stamp.enabled && !number.enabled && !signature.enabled && !quick.enabled) {
+    return "Hãy bật ít nhất một thành phần: watermark chữ, dấu PNG, số trang, chữ ký hoặc đóng dấu nhanh.";
   }
   if (text.enabled && !text.value) {
     return "Nhập nội dung watermark chữ hoặc tắt mục Watermark chữ.";
@@ -826,12 +1005,18 @@ function updateWatermarkLabels() {
     '#panel-watermark [data-role="watermark-sign-opacity-value"]',
     `${Math.round(options.signature.opacity * 100)}%`
   );
+  setText('#panel-watermark [data-role="watermark-quick-size-value"]', `${Math.round(options.quick.sizePct)}%`);
+  setText(
+    '#panel-watermark [data-role="watermark-quick-opacity-value"]',
+    `${Math.round(options.quick.opacity * 100)}%`
+  );
 
   const featurePairs = [
     ["watermark-text", "#watermark-text-enabled"],
     ["watermark-stamp", "#watermark-stamp-enabled"],
     ["watermark-number", "#watermark-number-enabled"],
     ["watermark-signature", "#watermark-sign-enabled"],
+    ["watermark-quick", "#watermark-quick-enabled"],
   ];
   featurePairs.forEach(([feature, checkbox]) => {
     const block = document.querySelector(`[data-feature="${feature}"]`);
@@ -855,6 +1040,7 @@ function updateWatermarkLabels() {
       if (options.stamp.enabled) parts.push(st.stamp ? "dấu PNG" : "dấu PNG (chưa chọn ảnh)");
       if (options.number.enabled) parts.push(options.number.skipCover ? "số trang (bỏ bìa)" : "số trang");
       if (options.signature.enabled) parts.push(st.signHasInk ? "chữ ký" : "chữ ký (chưa có nét)");
+      if (options.quick.enabled) parts.push(`dấu “${quickPresetLabel(options.quick.preset)}”`);
       summary.textContent = `${st.numPages} trang · ${
         parts.length ? `Đã chọn: ${parts.join(" · ")}.` : "Bật ít nhất một thành phần để gắn vào PDF."
       }`;
@@ -1048,6 +1234,18 @@ function resetWatermarkControls() {
   setValue("#watermark-sign-opacity", "100");
   setValue("#watermark-sign-color", "#102a43");
   clearSignaturePad();
+
+  setChecked("#watermark-quick-enabled", false);
+  setValue("#watermark-quick-preset", "DA_DUYET");
+  setChecked("#watermark-quick-date", true);
+  setValue("#watermark-quick-ticket", "");
+  setValue("#watermark-quick-color", "#d0342c");
+  setValue("#watermark-quick-position", "bottom-right");
+  setValue("#watermark-quick-size", "28");
+  setValue("#watermark-quick-opacity", "95");
+  adv.watermark.quickPos = null;
+  adv.watermark.quickCache = null;
+
   setValue("#watermark-name", "tai-lieu-dong-dau");
   const signStatus = scope("watermark", '[data-role="watermark-sign-status"]');
   if (signStatus) {
@@ -1198,6 +1396,27 @@ function paintWatermarkPreview() {
       c.restore();
     }
   }
+
+  if (options.quick.enabled) {
+    const stampCanvas = getQuickPreviewCanvas(options.quick);
+    if (stampCanvas) {
+      const ratio = stampCanvas.width / Math.max(1, stampCanvas.height);
+      const width = vw * (options.quick.sizePct / 100);
+      const height = width / Math.max(0.0001, ratio);
+      const pos = placeQuickStamp(options.quick, vw, vh, width, height);
+      c.save();
+      c.globalAlpha = options.quick.opacity;
+      c.drawImage(stampCanvas, pos.x * sx, (vh - pos.y - height) * sy, width * sx, height * sy);
+      c.restore();
+      c.save();
+      c.globalAlpha = 0.9;
+      c.strokeStyle = options.quick.color;
+      c.lineWidth = 1.4;
+      c.setLineDash([6, 4]);
+      c.strokeRect(pos.x * sx, (vh - pos.y - height) * sy, width * sx, height * sy);
+      c.restore();
+    }
+  }
 }
 
 async function renderWatermarkPage(pageNumber) {
@@ -1336,6 +1555,70 @@ function initSignaturePad() {
   pad.addEventListener("pointerleave", (event) => {
     if (wm.signDrawing && event.pointerType === "mouse" && event.buttons === 0) endStroke(event);
   });
+}
+
+function quickPointFromEvent(event) {
+  const box = $("#watermark-preview");
+  if (!box) return null;
+  const canvas = box.querySelector("canvas");
+  const target = canvas || box;
+  const rect = target.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  return {
+    x: clamp((event.clientX - rect.left) / rect.width, 0.03, 0.97),
+    y: clamp(1 - (event.clientY - rect.top) / rect.height, 0.03, 0.97),
+  };
+}
+
+function initQuickDrag() {
+  const box = $("#watermark-preview");
+  if (!box) return;
+  const wm = adv.watermark;
+
+  box.addEventListener("pointerdown", (event) => {
+    if (!wm.bytes || wm.quickDrag) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const options = readWatermarkOptions();
+    if (!options.quick.enabled) {
+      ctx.showToast("Bật “Đóng dấu nhanh / Hộp văn bản” rồi kéo trên trang xem trước để đổi vị trí.", "info");
+      return;
+    }
+    const point = quickPointFromEvent(event);
+    if (!point) return;
+    event.preventDefault();
+    wm.quickDrag = true;
+    wm.quickPos = point;
+    try {
+      box.setPointerCapture(event.pointerId);
+    } catch (error) {
+      // Pointer capture is best-effort.
+    }
+    scheduleWatermarkPreview();
+  });
+
+  box.addEventListener("pointermove", (event) => {
+    if (!wm.quickDrag) return;
+    const point = quickPointFromEvent(event);
+    if (!point) return;
+    event.preventDefault();
+    wm.quickPos = point;
+    scheduleWatermarkPreview();
+  });
+
+  const endDrag = (event) => {
+    if (!wm.quickDrag) return;
+    wm.quickDrag = false;
+    if (event && event.pointerId !== undefined) {
+      try {
+        box.releasePointerCapture(event.pointerId);
+      } catch (error) {
+        // Ignore release errors.
+      }
+    }
+    updateWatermarkLabels();
+  };
+  box.addEventListener("pointerup", endDrag);
+  box.addEventListener("pointercancel", endDrag);
 }
 
 async function handleStampFile(file) {
@@ -1615,6 +1898,18 @@ async function watermarkPdf(sourceBytes, options, assets, { signal, onProgress }
     };
   }
 
+  let quickAsset = null;
+  if (options.quick.enabled) {
+    report(onProgress, 5, "Đang vẽ dấu nhanh (giữ nguyên dấu tiếng Việt)…");
+    const quickLines = getQuickStampLines(options.quick);
+    const png = await renderQuickStampPng(quickLines, options.quick.color);
+    const embedded = await doc.embedPng(png.bytes);
+    quickAsset = {
+      embedded,
+      aspect: png.aspect || png.width / Math.max(1, png.height),
+    };
+  }
+
   const numberCache = new Map();
   const getNumberAsset = async (text) => {
     let entry = numberCache.get(text);
@@ -1740,6 +2035,26 @@ async function watermarkPdf(sourceBytes, options, assets, { signal, onProgress }
         },
         geometry,
         options.signature.opacity
+      );
+      drew = true;
+    }
+
+    if (quickAsset) {
+      const width = vw * (options.quick.sizePct / 100);
+      const height = width / Math.max(0.0001, quickAsset.aspect);
+      const pos = placeQuickStamp(options.quick, vw, vh, width, height);
+      drawVisualImage(
+        page,
+        quickAsset.embedded,
+        {
+          cx: pos.x + width / 2,
+          cy: pos.y + height / 2,
+          width,
+          height,
+          rotation: 0,
+        },
+        geometry,
+        options.quick.opacity
       );
       drew = true;
     }
@@ -1878,6 +2193,7 @@ async function generateWatermark() {
     if (options.stamp.enabled) parts.push("dấu PNG");
     if (options.number.enabled) parts.push(options.number.skipCover ? "số trang (bỏ bìa)" : "số trang");
     if (options.signature.enabled) parts.push("chữ ký");
+    if (options.quick.enabled) parts.push(`dấu “${quickPresetLabel(options.quick.preset)}”`);
     return {
       blob,
       filename: `${base}.pdf`,
@@ -1940,6 +2256,7 @@ function initWatermark() {
   if (signClear) signClear.addEventListener("click", clearSignature);
 
   initSignaturePad();
+  initQuickDrag();
 
   const generateButton = scope("watermark", '[data-action="generate"][data-tool="watermark"]');
   if (generateButton) generateButton.addEventListener("click", generateWatermark);
@@ -2866,7 +3183,13 @@ export function canGenerate(tool) {
     case "watermark": {
       if (!adv.watermark.bytes) return false;
       const options = readWatermarkOptions();
-      if (!options.text.enabled && !options.stamp.enabled && !options.number.enabled && !options.signature.enabled) {
+      if (
+        !options.text.enabled &&
+        !options.stamp.enabled &&
+        !options.number.enabled &&
+        !options.signature.enabled &&
+        !options.quick.enabled
+      ) {
         return false;
       }
       if (options.text.enabled && !options.text.value) return false;

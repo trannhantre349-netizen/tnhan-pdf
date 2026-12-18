@@ -1,8 +1,23 @@
 import * as core from "./pdf-core.js";
 import * as advancedTools from "./pdf-tools.js";
+import * as extraTools from "./pdf-extra.js";
 
 const THEME_KEY = "tnhan-pdf-theme";
-const TOOLS = ["merge", "organize", "images", "pdf2img", "compress", "watermark", "redact", "meta"];
+const TOOLS = [
+  "merge",
+  "organize",
+  "images",
+  "pdf2img",
+  "compress",
+  "watermark",
+  "redact",
+  "meta",
+  "mix",
+  "crop",
+  "nup",
+  "extract",
+  "compare",
+];
 const MB = 1024 * 1024;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const RANGE_DEFAULT_HINT = "Tính theo thứ tự trang hiện tại sau khi xoay / xóa / sắp xếp. Mỗi dải thành một PDF riêng.";
@@ -382,6 +397,11 @@ function canGenerate(tool) {
     case "redact":
     case "meta":
       return advancedTools.canGenerate(tool);
+    case "mix":
+    case "crop":
+    case "nup":
+    case "extract":
+      return extraTools.canGenerate(tool);
     default:
       return false;
   }
@@ -440,6 +460,14 @@ async function runJob(tool, work) {
 
 function initTabs() {
   const tabs = $$(".tool-tab");
+
+  $$(".tab-sticker").forEach((img) => {
+    const iconBox = img.closest(".tab-icon");
+    if (!iconBox) return;
+    const showFallback = () => iconBox.classList.add("no-sticker");
+    img.addEventListener("error", showFallback);
+    if (img.complete && img.naturalWidth === 0) showFallback();
+  });
 
   const activate = (tool, options = {}) => {
     if (!TOOLS.includes(tool)) return;
@@ -890,6 +918,18 @@ function createPageCard(spec) {
     text: "Xoay",
     dataset: { action: "page-rotate", id: spec.id },
   });
+  const duplicateBtn = createButton({
+    className: "page-action",
+    icon: "copy",
+    text: "Nhân bản",
+    dataset: { action: "page-duplicate", id: spec.id },
+  });
+  const blankBtn = createButton({
+    className: "page-action",
+    icon: "blank",
+    text: "Trắng",
+    dataset: { action: "page-blank", id: spec.id },
+  });
   const deleteBtn = createButton({
     className: "page-action is-danger",
     icon: "trash",
@@ -908,7 +948,7 @@ function createPageCard(spec) {
     text: "Sau",
     dataset: { action: "page-next", id: spec.id },
   });
-  actions.append(rotateBtn, deleteBtn, prevBtn, nextBtn);
+  actions.append(rotateBtn, duplicateBtn, blankBtn, deleteBtn, prevBtn, nextBtn);
   card.append(top, thumb, actions);
 
   return {
@@ -919,6 +959,8 @@ function createPageCard(spec) {
     originEl: origin,
     rotationEl: rotation,
     rotateBtn,
+    duplicateBtn,
+    blankBtn,
     deleteBtn,
     prevBtn,
     nextBtn,
@@ -931,23 +973,36 @@ function refreshPageCard(entry, index) {
   const org = state.organize;
   const total = org.pages.length;
   const spec = entry.spec;
+  const isBlank = Boolean(spec.blank);
 
   entry.numberEl.textContent = `Trang ${index + 1}`;
-  entry.originEl.textContent = `gốc ${spec.sourceIndex + 1}`;
-  if (spec.rotation % 360 === 0) {
+  entry.originEl.textContent = isBlank ? "trang trắng" : `gốc ${spec.sourceIndex + 1}`;
+  const rotation = isBlank ? 0 : spec.rotation % 360;
+  if (!rotation) {
     entry.rotationEl.hidden = true;
     entry.rotationEl.textContent = "";
   } else {
     entry.rotationEl.hidden = false;
-    entry.rotationEl.textContent = `+${spec.rotation}°`;
+    entry.rotationEl.textContent = `+${rotation}°`;
   }
 
   entry.el.classList.toggle("is-deleted", spec.deleted);
+  entry.el.classList.toggle("is-blank", isBlank);
 
   const rotateLabel = `Xoay trang ${index + 1} thêm 90 độ`;
   entry.rotateBtn.setAttribute("aria-label", rotateLabel);
-  entry.rotateBtn.title = rotateLabel;
-  entry.rotateBtn.disabled = spec.deleted;
+  entry.rotateBtn.title = isBlank ? "Trang trắng không cần xoay" : rotateLabel;
+  entry.rotateBtn.disabled = spec.deleted || isBlank;
+
+  const duplicateLabel = `Nhân bản trang ${index + 1} ra ngay sau`;
+  entry.duplicateBtn.setAttribute("aria-label", duplicateLabel);
+  entry.duplicateBtn.title = duplicateLabel;
+  entry.duplicateBtn.disabled = spec.deleted;
+
+  const blankLabel = `Chèn trang trắng ngay sau trang ${index + 1}`;
+  entry.blankBtn.setAttribute("aria-label", blankLabel);
+  entry.blankBtn.title = blankLabel;
+  entry.blankBtn.disabled = spec.deleted;
 
   const deleteLabel = spec.deleted ? `Giữ lại trang ${index + 1}` : `Đánh dấu xóa trang ${index + 1}`;
   entry.deleteBtn.setAttribute("aria-label", deleteLabel);
@@ -985,6 +1040,12 @@ async function renderCardThumb(entry) {
   const seq = entry.seq + 1;
   entry.seq = seq;
   const { spec, thumbEl } = entry;
+
+  if (spec.blank) {
+    thumbEl.replaceChildren(createEl("div", "blank-page-thumb", "Trang trắng"));
+    entry.rendered = true;
+    return;
+  }
 
   if (!entry.rendered) {
     thumbEl.replaceChildren(createEl("span", "thumb-placeholder", "Đang tải…"));
@@ -1103,6 +1164,7 @@ async function rotateAllOrganize() {
   const org = state.organize;
   if (!org.pages.length) return;
   org.pages.forEach((spec) => {
+    if (spec.blank) return;
     spec.rotation = (spec.rotation + 90) % 360;
   });
   refreshAllPageCards();
@@ -1113,11 +1175,24 @@ async function restoreOrganize() {
   if (!ensureIdle()) return;
   const org = state.organize;
   if (!org.pages.length) return;
+  const seen = new Set();
+  const restored = [];
   org.pages.forEach((spec) => {
+    if (spec.blank || seen.has(spec.sourceIndex)) {
+      const entry = org.cards.get(spec.id);
+      if (entry) {
+        entry.el.remove();
+        org.cards.delete(spec.id);
+      }
+      return;
+    }
+    seen.add(spec.sourceIndex);
     spec.rotation = 0;
     spec.deleted = false;
+    restored.push(spec);
   });
-  org.pages.sort((a, b) => a.sourceIndex - b.sourceIndex);
+  restored.sort((a, b) => a.sourceIndex - b.sourceIndex);
+  org.pages = restored;
   const grid = $("#organize-grid");
   if (grid) {
     org.pages.forEach((spec) => {
@@ -1128,6 +1203,69 @@ async function restoreOrganize() {
   refreshAllPageCards();
   updateOrganizeActionState();
   await rerenderRenderedCards(org.token);
+}
+
+function mountOrganizeEntry(entry, insertIndex) {
+  const org = state.organize;
+  org.pages.splice(insertIndex, 0, entry.spec);
+  org.cards.set(entry.spec.id, entry);
+  const grid = $("#organize-grid");
+  if (grid) {
+    const after = org.pages[insertIndex + 1];
+    const refEntry = after ? org.cards.get(after.id) : null;
+    if (refEntry && refEntry.el.parentNode === grid) grid.insertBefore(entry.el, refEntry.el);
+    else grid.appendChild(entry.el);
+  }
+  refreshAllPageCards();
+  updateOrganizeActionState();
+  renderCardThumb(entry);
+  return entry;
+}
+
+function duplicateOrganizePage(index) {
+  const org = state.organize;
+  const source = org.pages[index];
+  if (!source) return;
+  const spec = source.blank
+    ? { id: org.nextPageId++, blank: true, width: source.width, height: source.height, deleted: false }
+    : { id: org.nextPageId++, sourceIndex: source.sourceIndex, rotation: source.rotation || 0, deleted: false };
+  mountOrganizeEntry(createPageCard(spec), index + 1);
+}
+
+async function getOrganizePageSize(sourceIndex) {
+  const org = state.organize;
+  const fallback = { width: core.PAGE_SIZES.a4[0], height: core.PAGE_SIZES.a4[1] };
+  if (!org.handle || !Number.isInteger(sourceIndex)) return fallback;
+  try {
+    const page = await org.handle.doc.getPage(sourceIndex + 1);
+    const viewport = page.getViewport({ scale: 1 });
+    if (viewport.width > 0 && viewport.height > 0) {
+      return { width: viewport.width, height: viewport.height };
+    }
+    return fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+async function insertBlankPageAt(insertIndex, anchorIndex) {
+  const org = state.organize;
+  if (!org.pages.length) return;
+  const anchorSpec = org.pages[Math.max(0, Math.min(anchorIndex, org.pages.length - 1))];
+  let size = { width: core.PAGE_SIZES.a4[0], height: core.PAGE_SIZES.a4[1] };
+  if (anchorSpec && anchorSpec.blank) {
+    size = { width: anchorSpec.width, height: anchorSpec.height };
+  } else if (anchorSpec && Number.isInteger(anchorSpec.sourceIndex)) {
+    size = await getOrganizePageSize(anchorSpec.sourceIndex);
+  }
+  const spec = {
+    id: org.nextPageId++,
+    blank: true,
+    width: size.width,
+    height: size.height,
+    deleted: false,
+  };
+  mountOrganizeEntry(createPageCard(spec), insertIndex);
 }
 
 function initOrganize() {
@@ -1158,10 +1296,14 @@ function initOrganize() {
       const action = button.dataset.action;
 
       if (action === "page-rotate") {
-        if (entry.spec.deleted) return;
+        if (entry.spec.deleted || entry.spec.blank) return;
         entry.spec.rotation = (entry.spec.rotation + 90) % 360;
         refreshPageCard(entry, index);
         renderCardThumb(entry);
+      } else if (action === "page-duplicate") {
+        duplicateOrganizePage(index);
+      } else if (action === "page-blank") {
+        insertBlankPageAt(index + 1, index);
       } else if (action === "page-delete") {
         entry.spec.deleted = !entry.spec.deleted;
         refreshAllPageCards();
@@ -1171,6 +1313,16 @@ function initOrganize() {
       } else if (action === "page-next") {
         moveOrganizePage(index, index + 1);
       }
+    });
+  }
+
+  const blankFirstButton = $('[data-action="organize-blank-first"]');
+  const blankLastButton = $('[data-action="organize-blank-last"]');
+  if (blankFirstButton) blankFirstButton.addEventListener("click", () => insertBlankPageAt(0, 0));
+  if (blankLastButton) {
+    blankLastButton.addEventListener("click", () => {
+      const length = state.organize.pages.length;
+      insertBlankPageAt(length, length - 1);
     });
   }
 
@@ -1305,7 +1457,11 @@ async function generateOrganize() {
 
   const specs = org.pages
     .filter((page) => !page.deleted)
-    .map((page) => ({ sourceIndex: page.sourceIndex, rotation: page.rotation }));
+    .map((page) =>
+      page.blank
+        ? { blank: true, width: page.width, height: page.height }
+        : { sourceIndex: page.sourceIndex, rotation: page.rotation || 0 }
+    );
   if (!specs.length) {
     showToast("Cần giữ lại ít nhất một trang để xuất.", "info");
     return;
@@ -1888,6 +2044,7 @@ async function generatePdf2img() {
 
 function resetAll() {
   advancedTools.resetAll();
+  extraTools.resetAll();
   state.jobId += 1;
   if (state.job) {
     try {
@@ -1995,7 +2152,7 @@ function init() {
   initOrganize();
   initImages();
   initPdf2img();
-  advancedTools.init({
+  const toolsApi = {
     LIMITS,
     createEl,
     formatBytes,
@@ -2017,7 +2174,9 @@ function init() {
     runJob,
     bindDropzone,
     refreshGenerateButtons,
-  });
+  };
+  advancedTools.init(toolsApi);
+  extraTools.init(toolsApi);
 
   const clearButton = $("#clear-all");
   if (clearButton) clearButton.addEventListener("click", resetAll);
