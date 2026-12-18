@@ -398,6 +398,44 @@ h1 {
   box-shadow: 0 0 0 3px var(--success-soft);
 }
 
+/* --------------- Thanh nhận file (file_handlers / share_target) --------------- */
+
+.file-received {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+}
+
+.file-received-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.file-received-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.file-received > .icon-btn {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 520px) {
+  .file-received-tools {
+    justify-content: flex-start;
+  }
+}
+
 /* ------------------------------- Tabs ------------------------------- */
 
 .tool-tabs {

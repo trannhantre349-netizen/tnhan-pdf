@@ -1,9 +1,18 @@
-const CACHE = "tnhan-pdf-v10";
+const CACHE = "tnhan-pdf-v11";
 
 // Cache riêng cho bộ xử lý mã hóa PDF (qpdf.wasm + glue). KHÔNG precache:
 // chỉ tải & lưu khi người dùng thực sự mở công cụ Mật khẩu (lazy-load).
 const CRYPTO_CACHE = "tnhan-pdf-crypto-v1";
 const CRYPTO_ASSETS = ["./vendor/qpdf.js", "./vendor/qpdf.wasm"];
+
+// Các cache PHẢI giữ lại qua mỗi lần nâng cấp phiên bản (không xóa nhầm).
+const KEEP_CACHES = [CACHE, CRYPTO_CACHE];
+
+// File chia sẻ (share_target) được lưu tạm trong IndexedDB để giữ nguyên tên
+// file tiếng Việt có dấu, rồi xóa ngay sau khi trang đọc xong.
+const SHARE_DB = "tnhan-pdf-share";
+const SHARE_STORE = "files";
+const SHARE_KEY = "latest";
 
 const ASSETS = [
   "./index.html",
@@ -55,7 +64,7 @@ self.addEventListener("activate", (event) => {
       const keys = await caches.keys();
       // Giữ lại CACHE chính + cache mã hóa; dọn các phiên bản cũ khác.
       await Promise.all(
-        keys.filter((key) => key !== CACHE && key !== CRYPTO_CACHE).map((key) => caches.delete(key))
+        keys.filter((key) => !KEEP_CACHES.includes(key)).map((key) => caches.delete(key))
       );
       await self.clients.claim();
     })()
@@ -128,12 +137,98 @@ async function cacheFirstAsset(request, event) {
   });
 }
 
+/* --------------------------- Nhận file chia sẻ --------------------------- */
+
+// Đường dẫn share-target, tính theo scope để chạy đúng ở cả "/" và "/tnhan-pdf/".
+function shareTargetPath() {
+  try {
+    return new URL("./share-target", self.registration.scope).pathname;
+  } catch (error) {
+    return "/share-target";
+  }
+}
+
+function openShareDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(SHARE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(SHARE_STORE)) db.createObjectStore(SHARE_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveSharedFile(record) {
+  const db = await openShareDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHARE_STORE, "readwrite");
+      tx.objectStore(SHARE_STORE).put(record, SHARE_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function isPdfBuffer(buffer) {
+  const head = new Uint8Array(buffer.slice(0, 5));
+  // "%PDF-" (0x25 0x50 0x44 0x46 0x2D)
+  return head.length >= 5 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46 && head[4] === 0x2d;
+}
+
+function shareRedirect(query) {
+  // Dùng Response thủ công để gắn Cache-Control: no-store — nếu không, Chrome có thể
+  // lưu lại phản hồi 303 do service worker sinh và trả nhầm đích cho các POST sau.
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: new URL(`./?shared=${query}`, self.registration.scope).href,
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+    },
+  });
+}
+
+async function handleShareTarget(request) {
+  try {
+    const formData = await request.formData();
+    const file = formData.get("pdf");
+    if (!file || typeof file !== "object" || typeof file.arrayBuffer !== "function") {
+      return shareRedirect("error");
+    }
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+    if (!isPdf) return shareRedirect("error");
+    const buffer = await file.arrayBuffer();
+    if (!isPdfBuffer(buffer)) return shareRedirect("error");
+    await saveSharedFile({
+      name: file.name || "chia-se.pdf",
+      type: file.type || "application/pdf",
+      lastModified: file.lastModified || Date.now(),
+      size: buffer.byteLength,
+      blob: new Blob([buffer], { type: file.type || "application/pdf" }),
+    });
+    return shareRedirect("1");
+  } catch (error) {
+    return shareRedirect("error");
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET") return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  if (request.method === "POST" && url.pathname === shareTargetPath()) {
+    event.respondWith(handleShareTarget(request));
+    return;
+  }
+
+  if (request.method !== "GET") return;
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstPage(request));

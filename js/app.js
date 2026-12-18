@@ -46,6 +46,22 @@ const CHAIN_TARGETS = [
   { tool: "crypto", label: "Mật khẩu" },
 ];
 
+/* Các công cụ có thể mở trực tiếp file PDF vừa nhận từ hệ thống / chia sẻ. */
+const RECEIVED_TOOLS = [
+  { tool: "organize", label: "Sắp xếp & Tách" },
+  { tool: "compress", label: "Nén" },
+  { tool: "watermark", label: "Dấu & Chữ ký" },
+  { tool: "crop", label: "Cắt lề" },
+  { tool: "meta", label: "Metadata" },
+  { tool: "extract", label: "Trích xuất" },
+  { tool: "crypto", label: "Mật khẩu PDF" },
+];
+
+/* Bộ lưu tạm file chia sẻ (share_target) — trùng tên với phía service-worker.js. */
+const SHARE_DB = "tnhan-pdf-share";
+const SHARE_STORE = "files";
+const SHARE_KEY = "latest";
+
 const LIMITS = (() => {
   const mobile = core.isLikelyMobile();
   return {
@@ -66,6 +82,7 @@ const state = {
   jobId: 0,
   urls: new Set(),
   results: {},
+  received: null,
   merge: { items: [], nextId: 1 },
   organize: {
     file: null,
@@ -437,6 +454,7 @@ async function feedFileToTool(tool, file) {
     case "mix":
     case "crop":
     case "nup":
+    case "extract":
       return extraTools.loadResultFile(tool, file);
     case "crypto":
       return cryptoTools.loadResultFile(tool, file);
@@ -475,6 +493,187 @@ async function transferResult(sourceTool, targetTool) {
   } catch (error) {
     showToast(core.toFriendlyError(error).message, "error");
   }
+}
+
+/* ------------------- Nhận file (file_handlers / share_target) ------------------- */
+
+// Mở IndexedDB lưu tạm file chia sẻ (giữ nguyên tên file tiếng Việt có dấu).
+function openShareDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(SHARE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(SHARE_STORE)) db.createObjectStore(SHARE_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+// Đọc bản lưu tạm rồi xóa ngay để không chiếm dung lượng lâu dài.
+function readAndClearSharedFile() {
+  return openShareDb().then(
+    (db) =>
+      new Promise((resolve) => {
+        let record = null;
+        let tx;
+        try {
+          tx = db.transaction(SHARE_STORE, "readwrite");
+        } catch (error) {
+          db.close();
+          resolve(null);
+          return;
+        }
+        const store = tx.objectStore(SHARE_STORE);
+        const request = store.get(SHARE_KEY);
+        request.onsuccess = () => {
+          record = request.result || null;
+          try {
+            store.delete(SHARE_KEY);
+          } catch (error) {
+            // Xóa bản tạm là thao tác tốt nhất có thể, bỏ qua lỗi.
+          }
+        };
+        request.onerror = () => {
+          record = null;
+        };
+        tx.oncomplete = () => {
+          db.close();
+          resolve(record);
+        };
+        tx.onerror = () => {
+          db.close();
+          resolve(null);
+        };
+        tx.onabort = () => {
+          db.close();
+          resolve(null);
+        };
+      })
+  );
+}
+
+function renderReceivedTools() {
+  const container = $("#file-received-tools");
+  if (!container) return;
+  container.replaceChildren();
+  RECEIVED_TOOLS.forEach((item) => {
+    const button = createButton({
+      className: "btn btn-ghost btn-sm",
+      text: item.label,
+      label: `Mở file vừa nhận bằng công cụ ${item.label}`,
+      dataset: { receivedTool: item.tool },
+    });
+    button.addEventListener("click", () => openReceivedInTool(item.tool));
+    container.appendChild(button);
+  });
+}
+
+// Hiện thanh thông báo file PDF vừa nhận kèm nút mở nhanh bằng công cụ.
+function showReceivedFile(file) {
+  if (!file) return;
+  state.received = file;
+  const section = $("#file-received");
+  const name = $("#file-received-name");
+  const meta = $("#file-received-meta");
+  if (name) name.textContent = file.name || "chia-se.pdf";
+  if (meta) meta.textContent = `${formatBytes(file.size)} · PDF · sẵn sàng trong bộ nhớ`;
+  renderReceivedTools();
+  if (section) section.hidden = false;
+}
+
+async function openReceivedInTool(tool) {
+  const file = state.received;
+  if (!file) {
+    showToast("Không còn file vừa nhận trong bộ nhớ.", "error");
+    return;
+  }
+  if (!ensureIdle()) return;
+  const target = RECEIVED_TOOLS.find((item) => item.tool === tool);
+  const label = target ? target.label : tool;
+  if (activateTool) activateTool(tool);
+  try {
+    const ok = await feedFileToTool(tool, file);
+    if (ok) showToast(`Đã mở “${file.name}” trong công cụ ${label}.`, "success");
+    else showToast(`Không thể nạp file vào công cụ ${label}.`, "error");
+  } catch (error) {
+    showToast(core.toFriendlyError(error).message, "error");
+  }
+}
+
+function initReceivedBar() {
+  const close = $("#file-received-close");
+  if (close) {
+    close.addEventListener("click", () => {
+      const section = $("#file-received");
+      if (section) section.hidden = true;
+    });
+  }
+}
+
+// Xử lý tham số ?shared=1 (thành công) / ?shared=error khi trang được mở sau chia sẻ.
+function handleSharedQuery() {
+  let params;
+  try {
+    params = new URLSearchParams(window.location.search);
+  } catch (error) {
+    return;
+  }
+  if (!params.has("shared")) return;
+  const value = params.get("shared");
+  try {
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  } catch (error) {
+    // Việc xóa query là tùy chọn.
+  }
+  if (value === "error") {
+    showToast("Không nhận được file PDF hợp lệ từ chia sẻ.", "error");
+    return;
+  }
+  if (value !== "1") return;
+  readAndClearSharedFile()
+    .then((record) => {
+      if (!record || !record.blob) {
+        showToast("Không tìm thấy file vừa chia sẻ. Hãy thử chia sẻ lại.", "error");
+        return;
+      }
+      const file = new File([record.blob], record.name || "chia-se.pdf", {
+        type: record.type || "application/pdf",
+        lastModified: record.lastModified || Date.now(),
+      });
+      showReceivedFile(file);
+      showToast(`Đã nhận “${file.name}” từ chia sẻ.`, "success");
+    })
+    .catch(() => {
+      showToast("Không đọc được file vừa chia sẻ.", "error");
+    });
+}
+
+// file_handlers (khai báo trong manifest) — desktop Chromium khi cài PWA.
+function initLaunchQueue() {
+  if (!("launchQueue" in window) || typeof window.launchQueue.setConsumer !== "function") return;
+  window.launchQueue.setConsumer((launchParams) => {
+    (async () => {
+      try {
+        const handles = launchParams && Array.isArray(launchParams.files) ? launchParams.files : [];
+        if (!handles.length) return;
+        const handle = handles[0];
+        if (!handle || typeof handle.getFile !== "function") {
+          showToast("Không đọc được file vừa mở bằng ứng dụng.", "error");
+          return;
+        }
+        const file = await handle.getFile();
+        if (!isPdfFile(file)) {
+          showToast("Ứng dụng chỉ nhận file PDF.", "error");
+          return;
+        }
+        showReceivedFile(file);
+        showToast(`Đã nhận “${file.name}” từ hệ thống.`, "success");
+      } catch (error) {
+        showToast("Không đọc được file vừa mở bằng ứng dụng.", "error");
+      }
+    })();
+  });
 }
 
 function downloadResult(tool) {
@@ -2817,6 +3016,9 @@ function resetAll() {
   advancedTools.resetAll();
   extraTools.resetAll();
   cryptoTools.resetAll();
+  state.received = null;
+  const receivedSection = $("#file-received");
+  if (receivedSection) receivedSection.hidden = true;
   state.jobId += 1;
   if (state.job) {
     try {
@@ -2968,6 +3170,10 @@ function init() {
 
   window.addEventListener("dragover", (event) => event.preventDefault());
   window.addEventListener("drop", (event) => event.preventDefault());
+
+  initReceivedBar();
+  handleSharedQuery();
+  initLaunchQueue();
 
   refreshGenerateButtons();
   registerServiceWorker();

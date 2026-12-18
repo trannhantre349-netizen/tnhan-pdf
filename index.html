@@ -184,6 +184,20 @@
   </header>
 
   <main class="app-shell">
+    <section class="file-received card" id="file-received" hidden aria-live="polite" aria-label="File PDF vừa nhận">
+      <div class="file-received-head">
+        <span class="file-badge file-badge-pdf" aria-hidden="true">PDF</span>
+        <div class="doc-copy">
+          <strong id="file-received-name">—</strong>
+          <span id="file-received-meta"></span>
+        </div>
+      </div>
+      <div class="file-received-tools" id="file-received-tools" role="group" aria-label="Mở file vừa nhận bằng công cụ"></div>
+      <button class="icon-btn" type="button" id="file-received-close" aria-label="Đóng thanh nhận file" title="Đóng thanh nhận file">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </section>
+
     <section class="intro" aria-labelledby="page-title">
       <div class="intro-copy">
         <p class="kicker">14 công cụ offline</p>

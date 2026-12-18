@@ -2059,6 +2059,9 @@ export async function loadResultFile(tool, file) {
     case "nup":
       await handleNupFile(file);
       return true;
+    case "extract":
+      await handleExtractFile(file);
+      return true;
     default:
       return false;
   }
