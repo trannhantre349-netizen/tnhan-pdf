@@ -1,4 +1,4 @@
-const CACHE = "tnhan-pdf-v6";
+const CACHE = "tnhan-pdf-v7";
 
 const ASSETS = [
   "./index.html",

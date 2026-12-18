@@ -2924,3 +2924,66 @@ html[data-theme="dark"] .tab-icon.is-sticker {
     justify-content: flex-start;
   }
 }
+
+/* ====================== Chụp tài liệu & lọc nền scan ====================== */
+
+.image-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.file-row[data-id] {
+  cursor: pointer;
+}
+
+.file-row[data-id]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.file-row.is-selected {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.images-filter-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.images-filter-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--thumb-bg);
+}
+
+.images-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field input[type="range"] {
+  width: 100%;
+  height: 34px;
+  accent-color: var(--primary);
+}
+
+@media (max-width: 520px) {
+  .image-add-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .images-filter-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -545,10 +545,115 @@ function drawImageOnCanvas(img, width, height, flattenWhite) {
   return canvas;
 }
 
-async function normalizeImage(file, displayName) {
+// Giải mã ảnh ưu tiên createImageBitmap với imageOrientation "from-image" để tôn trọng chiều xoay EXIF của ảnh chụp.
+export async function decodeImageOriented(file) {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        release: () => {
+          if (typeof bitmap.close === "function") bitmap.close();
+        },
+      };
+    } catch (error) {
+      // Trình duyệt không hỗ trợ tùy chọn orientation -> rơi về <img> (tự áp EXIF).
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.decoding = "async";
+  try {
+    await new Promise((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("IMAGE_DECODE_FAILED"));
+      img.src = url;
+    });
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+  return {
+    source: img,
+    width: img.naturalWidth || img.width,
+    height: img.naturalHeight || img.height,
+    release: () => URL.revokeObjectURL(url),
+  };
+}
+
+// Bộ lọc nền scan: color giữ nguyên, gray chuyển thang xám, doc nhị phân trắng đen theo ngưỡng.
+export function applyScanFilter(imageData, options = {}) {
+  const mode = options.mode === "gray" || options.mode === "doc" ? options.mode : "color";
+  const data = imageData && imageData.data;
+  if (!data || mode === "color") return imageData;
+  const levelRaw = Number(options.level);
+  const level = Number.isFinite(levelRaw) ? Math.max(0, Math.min(100, levelRaw)) : 35;
+  const brightRaw = Number(options.brightness);
+  const brightness = Number.isFinite(brightRaw) ? Math.max(-64, Math.min(64, brightRaw)) : 0;
+  const contrast = 1 + (level / 100) * 1.6;
+  const threshold = mode === "doc" ? Math.round(90 + level * 1.1) : 0;
+  for (let i = 0; i < data.length; i += 4) {
+    let value = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    value += brightness;
+    value = (value - 128) * contrast + 128;
+    if (mode === "doc") {
+      value = value >= threshold ? 255 : 0;
+    } else if (value < 0) {
+      value = 0;
+    } else if (value > 255) {
+      value = 255;
+    }
+    data[i] = value;
+    data[i + 1] = value;
+    data[i + 2] = value;
+  }
+  return imageData;
+}
+
+async function normalizeImage(file, displayName, filter) {
   const kind = detectImageKind(displayName, file.type);
   if (!kind) {
     throw userError(`Ảnh "${displayName}" không thuộc định dạng JPG, PNG hoặc WebP.`);
+  }
+
+  const filterMode = filter && (filter.mode === "gray" || filter.mode === "doc") ? filter.mode : "color";
+
+  if (filterMode !== "color") {
+    let decoded;
+    try {
+      decoded = await decodeImageOriented(file);
+    } catch (error) {
+      throw userError(`Không đọc được ảnh "${displayName}". File có thể bị hỏng hoặc không đúng định dạng.`);
+    }
+    try {
+      const naturalWidth = decoded.width;
+      const naturalHeight = decoded.height;
+      if (!naturalWidth || !naturalHeight) {
+        throw userError(`Ảnh "${displayName}" không có kích thước hợp lệ.`);
+      }
+      const maxSide = getMaxNormalizedImageSide();
+      const scale = Math.min(1, maxSide / Math.max(naturalWidth, naturalHeight));
+      const width = Math.max(1, Math.round(naturalWidth * scale));
+      const height = Math.max(1, Math.round(naturalHeight * scale));
+      const canvas = drawImageOnCanvas(decoded.source, width, height, true);
+      let blob;
+      try {
+        const c2d = getCanvasContext(canvas, true);
+        const frame = c2d.getImageData(0, 0, canvas.width, canvas.height);
+        applyScanFilter(frame, { mode: filterMode, level: filter.level, brightness: filter.brightness });
+        c2d.putImageData(frame, 0, 0);
+        blob = await canvasToBlob(canvas, "image/png");
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      return { name: displayName, kind: "png", bytes, width, height };
+    } finally {
+      decoded.release();
+    }
   }
 
   let originalBytes;
@@ -642,7 +747,7 @@ export async function imagesToPdf(items, options = {}, { onProgress, signal } = 
       const basePercent = 2 + (index / total) * 84;
       report(onProgress, basePercent, `Đang xử lý ảnh ${index + 1}/${total}…`);
 
-      const normalized = await normalizeImage(file, displayName);
+      const normalized = await normalizeImage(file, displayName, item && item.filter);
       ensureActive(signal);
 
       let embedded;

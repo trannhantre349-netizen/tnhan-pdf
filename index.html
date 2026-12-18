@@ -434,6 +434,7 @@
               <span class="dz-hint" data-limit-hint="image"></span>
             </button>
             <input class="sr-only" id="images-input" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple>
+            <input class="sr-only" id="images-capture-input" type="file" accept="image/*" capture="environment">
 
             <div class="card list-card">
               <div class="card-heading row-heading">
@@ -441,10 +442,16 @@
                   <h2>Thứ tự ảnh</h2>
                   <p data-role="images-count">Chưa có ảnh nào</p>
                 </div>
-                <button class="btn btn-ghost btn-sm" type="button" data-action="images-add">
-                  <svg class="icon" aria-hidden="true"><use href="#i-image-plus"></use></svg>
-                  Thêm ảnh
-                </button>
+                <div class="image-add-actions">
+                  <button class="btn btn-ghost btn-sm" type="button" data-action="images-capture">
+                    <svg class="icon" aria-hidden="true"><use href="#i-image-plus"></use></svg>
+                    Chụp tài liệu
+                  </button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-action="images-add">
+                    <svg class="icon" aria-hidden="true"><use href="#i-image-plus"></use></svg>
+                    Thêm ảnh
+                  </button>
+                </div>
               </div>
               <p class="empty-state" data-role="images-empty">Mỗi ảnh sẽ là một trang PDF, theo đúng thứ tự trong danh sách. WebP được chuyển sang PNG trước khi nhúng.</p>
               <ol class="file-list" id="images-list" aria-label="Danh sách ảnh"></ol>
@@ -452,6 +459,57 @@
           </div>
 
           <aside class="stack">
+            <div class="card settings-card">
+              <div class="card-heading">
+                <h2>Lọc nền scan</h2>
+                <p>Khử nền xám hoặc ngả vàng mà vẫn giữ rõ chữ và con dấu. Ảnh được xử lý ngay trên máy bạn.</p>
+              </div>
+
+              <fieldset class="option-group">
+                <legend class="field-label">Chế độ màu</legend>
+                <div class="segmented cols-3">
+                  <label>
+                    <input class="sr-only" type="radio" name="images-filter" value="color" checked>
+                    <span class="segment"><strong>Gốc</strong><small>Màu</small></span>
+                  </label>
+                  <label>
+                    <input class="sr-only" type="radio" name="images-filter" value="gray">
+                    <span class="segment"><strong>Thang xám</strong><small>Grayscale</small></span>
+                  </label>
+                  <label>
+                    <input class="sr-only" type="radio" name="images-filter" value="doc">
+                    <span class="segment"><strong>Tài liệu</strong><small>Trắng đen</small></span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <div class="field">
+                <label class="field-label-row" for="images-filter-level">
+                  <span class="field-label">Độ tương phản / Ngưỡng trắng</span>
+                  <span class="range-value" data-role="images-filter-level-value">35</span>
+                </label>
+                <input id="images-filter-level" type="range" min="0" max="100" step="1" value="35">
+              </div>
+
+              <div class="field">
+                <label class="field-label-row" for="images-filter-brightness">
+                  <span class="field-label">Độ sáng</span>
+                  <span class="range-value" data-role="images-filter-brightness-value">0</span>
+                </label>
+                <input id="images-filter-brightness" type="range" min="-40" max="40" step="1" value="0">
+              </div>
+
+              <div class="images-filter-preview">
+                <canvas data-role="images-filter-preview" width="320" height="220" aria-label="Xem trước bộ lọc"></canvas>
+                <p class="field-hint" data-role="images-filter-preview-hint">Chọn một ảnh trong danh sách để xem trước bộ lọc.</p>
+              </div>
+
+              <div class="images-filter-actions">
+                <button class="btn btn-secondary btn-sm" type="button" data-action="images-filter-apply-selected" disabled>Áp dụng cho ảnh đang chọn</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-action="images-filter-apply-all">Áp dụng cho tất cả ảnh</button>
+              </div>
+            </div>
+
             <div class="card settings-card">
               <div class="card-heading">
                 <h2>Tùy chỉnh trang</h2>

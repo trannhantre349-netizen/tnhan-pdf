@@ -74,9 +74,13 @@ const state = {
     observer: null,
     nextPageId: 1,
   },
-  images: { items: [], nextId: 1 },
+  images: { items: [], nextId: 1, selectedId: null },
   pdf2img: { file: null, bytes: null, handle: null, token: 0, info: null, numPages: 0 },
 };
+
+// Cấu hình bộ lọc nền scan đang chỉnh trên form (chưa áp dụng vào ảnh).
+const imagesFilterDraft = { mode: "color", level: 35, brightness: 0 };
+let filterPreviewToken = 0;
 
 // Hàm kích hoạt tab, được gán trong initTabs để dùng cho tính năng chuyền file.
 let activateTool = null;
@@ -1643,6 +1647,163 @@ function inspectImageFile(file) {
   });
 }
 
+function setRoleText(role, text) {
+  const node = $(`[data-role="${role}"]`);
+  if (node) node.textContent = text;
+}
+
+function selectedImageItem() {
+  return state.images.items.find((item) => item.id === state.images.selectedId) || null;
+}
+
+function readImagesFilterControls() {
+  const mode = getRadio("images-filter");
+  imagesFilterDraft.mode = mode === "gray" || mode === "doc" ? mode : "color";
+  const levelInput = $("#images-filter-level");
+  const levelValue = levelInput ? Number(levelInput.value) : 35;
+  imagesFilterDraft.level = Number.isFinite(levelValue) ? levelValue : 35;
+  const brightInput = $("#images-filter-brightness");
+  const brightValue = brightInput ? Number(brightInput.value) : 0;
+  imagesFilterDraft.brightness = Number.isFinite(brightValue) ? brightValue : 0;
+  setRoleText("images-filter-level-value", String(Math.round(imagesFilterDraft.level)));
+  setRoleText("images-filter-brightness-value", String(Math.round(imagesFilterDraft.brightness)));
+  return imagesFilterDraft;
+}
+
+function clearFilterPreviewCanvas() {
+  const canvas = $('[data-role="images-filter-preview"]');
+  if (!canvas) return;
+  const c2d = canvas.getContext("2d");
+  if (c2d) c2d.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+async function updateFilterPreview() {
+  const canvas = $('[data-role="images-filter-preview"]');
+  if (!canvas) return;
+  const hint = $('[data-role="images-filter-preview-hint"]');
+  const item = selectedImageItem();
+  const token = ++filterPreviewToken;
+  const c2d = canvas.getContext("2d");
+  if (!item) {
+    if (c2d) c2d.clearRect(0, 0, canvas.width, canvas.height);
+    if (hint) hint.hidden = false;
+    return;
+  }
+  if (hint) hint.hidden = true;
+  const draft = readImagesFilterControls();
+  let decoded;
+  try {
+    decoded = await core.decodeImageOriented(item.file);
+  } catch (error) {
+    if (c2d) c2d.clearRect(0, 0, canvas.width, canvas.height);
+    if (hint) hint.hidden = false;
+    return;
+  }
+  try {
+    if (token !== filterPreviewToken) return;
+    const scale = Math.min(canvas.width / decoded.width, canvas.height / decoded.height, 1);
+    const width = Math.max(1, Math.round(decoded.width * scale));
+    const height = Math.max(1, Math.round(decoded.height * scale));
+    if (!c2d) return;
+    c2d.clearRect(0, 0, canvas.width, canvas.height);
+    const offsetX = Math.round((canvas.width - width) / 2);
+    const offsetY = Math.round((canvas.height - height) / 2);
+    c2d.drawImage(decoded.source, offsetX, offsetY, width, height);
+    if (draft.mode !== "color") {
+      const frame = c2d.getImageData(offsetX, offsetY, width, height);
+      core.applyScanFilter(frame, draft);
+      c2d.putImageData(frame, offsetX, offsetY);
+    }
+  } finally {
+    decoded.release();
+  }
+}
+
+async function buildFilteredThumb(item) {
+  if (!item.filter || item.filter.mode === "color") return null;
+  let decoded;
+  try {
+    decoded = await core.decodeImageOriented(item.file);
+  } catch (error) {
+    return null;
+  }
+  try {
+    const maxSide = 180;
+    const scale = Math.min(1, maxSide / Math.max(decoded.width, decoded.height));
+    const width = Math.max(1, Math.round(decoded.width * scale));
+    const height = Math.max(1, Math.round(decoded.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const c2d = canvas.getContext("2d");
+    if (!c2d) return null;
+    c2d.drawImage(decoded.source, 0, 0, width, height);
+    const frame = c2d.getImageData(0, 0, width, height);
+    core.applyScanFilter(frame, item.filter);
+    c2d.putImageData(frame, 0, 0);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    canvas.width = 0;
+    canvas.height = 0;
+    if (!blob) return null;
+    return URL.createObjectURL(blob);
+  } catch (error) {
+    return null;
+  } finally {
+    decoded.release();
+  }
+}
+
+async function refreshImageThumbs() {
+  for (const item of state.images.items) {
+    const nextUrl = await buildFilteredThumb(item);
+    const previous = item.thumbUrl || null;
+    item.thumbUrl = nextUrl ? trackUrl(nextUrl) : null;
+    if (previous && previous !== nextUrl) revokeUrl(previous);
+  }
+  renderImagesList();
+  updateFilterPreview();
+}
+
+async function applyImagesFilter(scope) {
+  if (!ensureIdle()) return;
+  const items = state.images.items;
+  if (!items.length) {
+    showToast("Hãy chọn ảnh trước khi áp dụng bộ lọc.", "info");
+    return;
+  }
+  const draft = readImagesFilterControls();
+  if (scope === "selected") {
+    const item = selectedImageItem();
+    if (!item) {
+      showToast("Hãy chọn một ảnh trong danh sách để áp dụng bộ lọc.", "info");
+      return;
+    }
+    item.filter = { ...draft };
+  } else {
+    items.forEach((item) => {
+      item.filter = { ...draft };
+    });
+  }
+  await refreshImageThumbs();
+}
+
+function resetImagesFilterControls() {
+  const color = document.querySelector('input[name="images-filter"][value="color"]');
+  if (color) color.checked = true;
+  const levelInput = $("#images-filter-level");
+  if (levelInput) levelInput.value = "35";
+  const brightInput = $("#images-filter-brightness");
+  if (brightInput) brightInput.value = "0";
+  imagesFilterDraft.mode = "color";
+  imagesFilterDraft.level = 35;
+  imagesFilterDraft.brightness = 0;
+  setRoleText("images-filter-level-value", "35");
+  setRoleText("images-filter-brightness-value", "0");
+  clearFilterPreviewCanvas();
+  const hint = $('[data-role="images-filter-preview-hint"]');
+  if (hint) hint.hidden = false;
+}
+
 function renderImagesList() {
   const list = $("#images-list");
   const empty = $('[data-role="images-empty"]');
@@ -1653,11 +1814,17 @@ function renderImagesList() {
 
   items.forEach((item, index) => {
     const row = createEl("li", "file-row");
+    row.dataset.id = String(item.id);
+    row.tabIndex = 0;
+    if (item.id === state.images.selectedId) {
+      row.classList.add("is-selected");
+      row.setAttribute("aria-current", "true");
+    }
 
     const thumbWrap = createEl("span", "row-thumb");
     const image = document.createElement("img");
     image.className = "image-thumb";
-    image.src = item.previewUrl;
+    image.src = item.thumbUrl || item.previewUrl;
     image.alt = "";
     image.loading = "lazy";
     image.decoding = "async";
@@ -1697,6 +1864,11 @@ function renderImagesList() {
     row.append(thumbWrap, info, actions);
     list.appendChild(row);
   });
+
+  const applySelected = $('[data-action="images-filter-apply-selected"]');
+  if (applySelected) applySelected.disabled = !selectedImageItem();
+  const applyAll = $('[data-action="images-filter-apply-all"]');
+  if (applyAll) applyAll.disabled = items.length === 0;
 
   updateImagesSummary();
 }
@@ -1750,26 +1922,89 @@ function initImages() {
   if (list) {
     list.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-action]");
-      if (!button || !ensureIdle()) return;
-      const id = Number(button.dataset.id);
-      const items = state.images.items;
-      const index = items.findIndex((item) => item.id === id);
-      if (index < 0) return;
-      const action = button.dataset.action;
+      if (button) {
+        if (!ensureIdle()) return;
+        const id = Number(button.dataset.id);
+        const items = state.images.items;
+        const index = items.findIndex((item) => item.id === id);
+        if (index < 0) return;
+        const action = button.dataset.action;
 
-      if (action === "images-up" && index > 0) {
-        [items[index - 1], items[index]] = [items[index], items[index - 1]];
-      } else if (action === "images-down" && index < items.length - 1) {
-        [items[index + 1], items[index]] = [items[index], items[index + 1]];
-      } else if (action === "images-remove") {
-        const [removed] = items.splice(index, 1);
-        revokeUrl(removed.previewUrl);
-      } else {
+        if (action === "images-up" && index > 0) {
+          [items[index - 1], items[index]] = [items[index], items[index - 1]];
+        } else if (action === "images-down" && index < items.length - 1) {
+          [items[index + 1], items[index]] = [items[index], items[index + 1]];
+        } else if (action === "images-remove") {
+          const [removed] = items.splice(index, 1);
+          revokeUrl(removed.previewUrl);
+          if (removed.thumbUrl) revokeUrl(removed.thumbUrl);
+          if (state.images.selectedId === id) state.images.selectedId = null;
+        } else {
+          return;
+        }
+        renderImagesList();
+        if (state.busy) return;
+        updateFilterPreview();
         return;
       }
+      const row = event.target.closest(".file-row");
+      if (!row) return;
+      const id = Number(row.dataset.id);
+      state.images.selectedId = state.images.selectedId === id ? null : id;
       renderImagesList();
+      updateFilterPreview();
+    });
+
+    list.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const row = event.target.closest(".file-row");
+      if (!row) return;
+      event.preventDefault();
+      const id = Number(row.dataset.id);
+      state.images.selectedId = state.images.selectedId === id ? null : id;
+      renderImagesList();
+      updateFilterPreview();
     });
   }
+
+  const captureInput = $("#images-capture-input");
+  const captureButton = $('[data-action="images-capture"]');
+  if (captureButton && captureInput) {
+    captureButton.addEventListener("click", () => {
+      if (ensureIdle()) captureInput.click();
+    });
+  }
+  if (captureInput) {
+    captureInput.addEventListener("change", () => {
+      if (captureInput.files && captureInput.files.length && ensureIdle()) addImageFiles(captureInput.files);
+      captureInput.value = "";
+    });
+  }
+
+  $$('input[name="images-filter"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      readImagesFilterControls();
+      updateFilterPreview();
+    });
+  });
+  const levelInput = $("#images-filter-level");
+  if (levelInput) {
+    levelInput.addEventListener("input", () => {
+      readImagesFilterControls();
+      updateFilterPreview();
+    });
+  }
+  const brightnessInput = $("#images-filter-brightness");
+  if (brightnessInput) {
+    brightnessInput.addEventListener("input", () => {
+      readImagesFilterControls();
+      updateFilterPreview();
+    });
+  }
+  const applySelectedButton = $('[data-action="images-filter-apply-selected"]');
+  if (applySelectedButton) applySelectedButton.addEventListener("click", () => applyImagesFilter("selected"));
+  const applyAllButton = $('[data-action="images-filter-apply-all"]');
+  if (applyAllButton) applyAllButton.addEventListener("click", () => applyImagesFilter("all"));
 
   $$('input[name="images-page"]').forEach((radio) => {
     radio.addEventListener("change", syncImagesOptions);
@@ -1779,7 +2014,9 @@ function initImages() {
   if (generateButton) generateButton.addEventListener("click", generateImages);
 
   syncImagesOptions();
+  readImagesFilterControls();
   renderImagesList();
+  updateFilterPreview();
 }
 
 async function addImageFiles(fileList) {
@@ -1816,15 +2053,19 @@ async function addImageFiles(fileList) {
     }
     existing.add(fingerprint);
     const previewUrl = trackUrl(inspected.previewUrl);
+    const id = state.images.nextId++;
     items.push({
-      id: state.images.nextId++,
+      id,
       file,
       name: file.name || "anh",
       size: file.size,
       width: inspected.width,
       height: inspected.height,
       previewUrl,
+      filter: null,
+      thumbUrl: null,
     });
+    if (state.images.selectedId === null) state.images.selectedId = id;
     total += file.size;
     added += 1;
     if (file.size >= LIMITS.warnFile) hasLargeFile = true;
@@ -1841,6 +2082,7 @@ async function addImageFiles(fileList) {
   if (duplicates) showToast(`${duplicates} ảnh trùng đã có trong danh sách được bỏ qua.`, "info");
   if (added) {
     renderImagesList();
+    updateFilterPreview();
     warnIfLarge(total, hasLargeFile);
   }
 }
@@ -1859,7 +2101,7 @@ async function generateImages() {
   const nameInput = $("#images-name");
   const base = core.sanitizeBaseName(nameInput.value, "anh-thanh-pdf");
   nameInput.value = base;
-  const items = state.images.items.map((item) => ({ file: item.file, name: item.name }));
+  const items = state.images.items.map((item) => ({ file: item.file, name: item.name, filter: item.filter || null }));
 
   await runJob("images", async ({ signal, onProgress }) => {
     const output = await core.imagesToPdf(items, { pageSize, orientation, margin }, { signal, onProgress });
@@ -2183,11 +2425,16 @@ function resetAll() {
   if (mergeName) mergeName.value = "tai-lieu-ghep";
   renderMergeList();
 
-  state.images.items.forEach((item) => revokeUrl(item.previewUrl));
+  state.images.items.forEach((item) => {
+    revokeUrl(item.previewUrl);
+    if (item.thumbUrl) revokeUrl(item.thumbUrl);
+  });
   state.images.items = [];
+  state.images.selectedId = null;
   const imagesName = $("#images-name");
   if (imagesName) imagesName.value = "anh-thanh-pdf";
   resetImagesControls();
+  resetImagesFilterControls();
   renderImagesList();
 
   TOOLS.forEach((tool) => {
@@ -2206,6 +2453,7 @@ function resetAll() {
     "merge-input",
     "organize-input",
     "images-input",
+    "images-capture-input",
     "pdf2img-input",
     "compress-input",
     "watermark-input",
