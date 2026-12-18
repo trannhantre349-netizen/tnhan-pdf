@@ -2035,3 +2035,31 @@ export function init(api) {
   initExtract();
   initCompare();
 }
+
+// Nạp một file PDF (tạo từ RAM) vào công cụ đích, dọn state cũ trước khi nạp.
+export async function loadResultFile(tool, file) {
+  switch (tool) {
+    case "mix": {
+      const mix = extra.mix;
+      mix.token += 1;
+      mix.fileA = null;
+      mix.bytesA = null;
+      mix.numA = 0;
+      mix.fileB = null;
+      mix.bytesB = null;
+      mix.numB = 0;
+      resetMixControls();
+      updateMixUi();
+      await handleMixFile("a", file);
+      return true;
+    }
+    case "crop":
+      await handleCropFile(file);
+      return true;
+    case "nup":
+      await handleNupFile(file);
+      return true;
+    default:
+      return false;
+  }
+}

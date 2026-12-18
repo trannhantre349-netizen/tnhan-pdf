@@ -3292,3 +3292,23 @@ export function init(api) {
   initRedact();
   initMeta();
 }
+
+// Nạp một file PDF (tạo từ RAM) vào công cụ đích. Mỗi handler tự dọn state cũ trước khi nạp.
+export async function loadResultFile(tool, file) {
+  switch (tool) {
+    case "compress":
+      await handleCompressFile(file);
+      return true;
+    case "watermark":
+      await handleWatermarkFile(file);
+      return true;
+    case "redact":
+      await handleRedactFile(file);
+      return true;
+    case "meta":
+      await handleMetaFile(file);
+      return true;
+    default:
+      return false;
+  }
+}

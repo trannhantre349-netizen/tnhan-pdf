@@ -28,6 +28,21 @@ const TOAST_ICONS = {
   info: "shield",
 };
 
+/* Các công cụ có thể xuất ra một file PDF trong bộ nhớ RAM để chuyền tiếp. */
+const CHAIN_SOURCE_TOOLS = ["merge", "organize", "images", "compress", "watermark", "redact", "meta", "mix", "crop", "nup"];
+
+/* Các công cụ nhận PDF đầu vào, dùng cho cụm nút “Chuyển sang…”. */
+const CHAIN_TARGETS = [
+  { tool: "compress", label: "Nén" },
+  { tool: "crop", label: "Cắt lề" },
+  { tool: "watermark", label: "Đóng dấu" },
+  { tool: "redact", label: "Che thông tin" },
+  { tool: "organize", label: "Tách/Sắp xếp" },
+  { tool: "mix", label: "Trộn/Đảo" },
+  { tool: "nup", label: "Ghép N-up" },
+  { tool: "meta", label: "Metadata" },
+];
+
 const LIMITS = (() => {
   const mobile = core.isLikelyMobile();
   return {
@@ -62,6 +77,9 @@ const state = {
   images: { items: [], nextId: 1 },
   pdf2img: { file: null, bytes: null, handle: null, token: 0, info: null, numPages: 0 },
 };
+
+// Hàm kích hoạt tab, được gán trong initTabs để dùng cho tính năng chuyền file.
+let activateTool = null;
 
 /* ------------------------------ Helpers ------------------------------ */
 
@@ -330,6 +348,13 @@ function clearResult(tool) {
   }
 }
 
+function chainTargetsFor(tool, blob, filename) {
+  if (!CHAIN_SOURCE_TOOLS.includes(tool)) return [];
+  const isPdf = Boolean(blob) && (blob.type === "application/pdf" || /\.pdf$/i.test(String(filename || "")));
+  if (!isPdf) return [];
+  return CHAIN_TARGETS.filter((target) => target.tool !== tool);
+}
+
 function setResult(tool, result) {
   revokeResultUrl(tool);
   state.results[tool] = { blob: result.blob, filename: result.filename, url: null };
@@ -348,6 +373,7 @@ function setResult(tool, result) {
   );
   info.append(iconWrap, copy);
 
+  const actions = createEl("div", "result-actions");
   const button = createButton({
     className: "btn btn-primary",
     icon: "download",
@@ -355,10 +381,83 @@ function setResult(tool, result) {
     dataset: { action: "download", tool },
   });
   button.addEventListener("click", () => downloadResult(tool));
+  actions.appendChild(button);
 
-  card.append(info, button);
+  // Cụm nút “Chuyển sang…” để đưa file PDF vừa tạo sang công cụ khác mà không cần tải về.
+  const targets = chainTargetsFor(tool, result.blob, result.filename);
+  if (targets.length) {
+    const chain = createEl("div", "chain-actions");
+    chain.appendChild(createEl("span", "chain-label", "Chuyển sang…"));
+    const row = createEl("div", "chain-buttons");
+    targets.forEach((target) => {
+      const chainButton = createButton({
+        className: "chain-btn",
+        text: target.label,
+        label: `Chuyển file vừa tạo sang ${target.label}`,
+        dataset: { action: "chain", tool, target: target.tool },
+      });
+      chainButton.addEventListener("click", () => transferResult(tool, target.tool));
+      row.appendChild(chainButton);
+    });
+    chain.appendChild(row);
+    actions.appendChild(chain);
+  }
+
+  card.append(info, actions);
   container.replaceChildren(card);
   container.hidden = false;
+}
+
+/* Chuyền file: lấy PDF đang giữ trong RAM, nạp thẳng vào công cụ đích rồi mở tab đó. */
+async function feedFileToTool(tool, file) {
+  switch (tool) {
+    case "organize":
+      await handleOrganizeFile(file);
+      return true;
+    case "compress":
+    case "watermark":
+    case "redact":
+    case "meta":
+      return advancedTools.loadResultFile(tool, file);
+    case "mix":
+    case "crop":
+    case "nup":
+      return extraTools.loadResultFile(tool, file);
+    default:
+      return false;
+  }
+}
+
+async function transferResult(sourceTool, targetTool) {
+  if (!ensureIdle()) return;
+  const entry = state.results[sourceTool];
+  if (!entry || !entry.blob) {
+    showToast("Không còn dữ liệu trong bộ nhớ để chuyển. Hãy xuất lại file rồi thử lại.", "error");
+    return;
+  }
+  const target = CHAIN_TARGETS.find((item) => item.tool === targetTool);
+  if (!target) return;
+
+  const filename = /\.pdf$/i.test(entry.filename || "")
+    ? entry.filename
+    : `${removeExtension(entry.filename || "tai-lieu")}.pdf`;
+  let file;
+  try {
+    file = new File([entry.blob], filename, { type: "application/pdf", lastModified: Date.now() });
+  } catch (error) {
+    showToast("Không tạo được file tạm từ bộ nhớ.", "error");
+    return;
+  }
+
+  if (activateTool) activateTool(targetTool);
+  showToast(`Đang chuyển “${filename}” sang ${target.label}…`, "info");
+
+  try {
+    const ok = await feedFileToTool(targetTool, file);
+    if (!ok) showToast(`Không thể nạp file vào công cụ ${target.label}.`, "error");
+  } catch (error) {
+    showToast(core.toFriendlyError(error).message, "error");
+  }
 }
 
 function downloadResult(tool) {
@@ -491,6 +590,7 @@ function initTabs() {
       }
     }
   };
+  activateTool = activate;
 
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => activate(tab.dataset.tool));
