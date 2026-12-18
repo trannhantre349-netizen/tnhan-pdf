@@ -763,6 +763,17 @@
       <!-- 5. COMPRESS & GRAYSCALE -->
       <section class="tool-panel" id="panel-compress" role="tabpanel" aria-labelledby="tab-compress" data-panel="compress" tabindex="0" hidden>
         <div class="stack">
+          <div class="card batch-switch-card">
+            <div class="card-heading">
+              <h2>Chế độ xử lý</h2>
+              <p>Giữ nguyên <strong>1 file</strong> như cũ, hoặc chuyển sang <strong>Hàng loạt</strong> để nén nhiều PDF rồi tải về một file ZIP.</p>
+            </div>
+            <div class="segmented cols-2 batch-switch" role="radiogroup" aria-label="Chế độ xử lý nén">
+              <label><input class="sr-only" type="radio" name="compress-mode" value="single" checked><span class="segment"><strong>1 file</strong><small>Như hiện tại</small></span></label>
+              <label><input class="sr-only" type="radio" name="compress-mode" value="batch"><span class="segment"><strong>Hàng loạt (.zip)</strong><small>Nhiều PDF</small></span></label>
+            </div>
+          </div>
+
           <div id="compress-dropzone-wrap">
             <button class="dropzone" type="button" data-dropzone="compress">
               <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-compress"></use></svg></span>
@@ -870,12 +881,59 @@
               </div>
             </div>
           </div>
+
+          <div id="compress-batch" class="stack batch-panel" hidden>
+            <div class="card settings-card">
+              <div class="card-heading">
+                <h2>Nén hàng loạt</h2>
+                <p>Nạp nhiều PDF (5–10+ file). Máy xử lý lần lượt từng file để tiết kiệm RAM, rồi đóng gói tất cả vào một file ZIP.</p>
+              </div>
+              <button class="dropzone" type="button" data-dropzone="compress-batch">
+                <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-compress"></use></svg></span>
+                <span class="dz-title">Chọn nhiều PDF để nén</span>
+                <span class="dz-sub">hoặc kéo thả nhiều file PDF vào đây</span>
+                <span class="dz-hint" data-limit-hint="pdf"></span>
+              </button>
+              <input class="sr-only" id="compress-batch-input" type="file" accept="application/pdf,.pdf" multiple>
+
+              <div class="batch-list" data-role="compress-batch-list"></div>
+              <p class="field-hint" data-role="compress-batch-empty">Chưa có file nào trong hàng đợi.</p>
+              <p class="summary-line" data-role="compress-batch-summary"></p>
+
+              <div class="batch-actions">
+                <button class="btn btn-ghost btn-sm" type="button" data-action="compress-batch-clear">Xóa hàng đợi</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-action="compress-batch-cancel" hidden>Hủy</button>
+              </div>
+
+              <button class="btn btn-primary btn-lg btn-block" type="button" data-action="compress-batch-run" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-compress"></use></svg>
+                <span>Nén &amp; tải ZIP</span>
+              </button>
+              <p class="panel-error" data-error="compress-batch" role="alert" hidden></p>
+              <div class="progress" data-progress="compress-batch" hidden>
+                <progress max="100" value="0"></progress>
+                <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+              </div>
+            </div>
+            <div class="result-slot" data-result="compress-batch" aria-live="polite" hidden></div>
+          </div>
         </div>
       </section>
 
       <!-- 6. WATERMARK / PAGE NUMBER / SIGNATURE -->
       <section class="tool-panel" id="panel-watermark" role="tabpanel" aria-labelledby="tab-watermark" data-panel="watermark" tabindex="0" hidden>
         <div class="stack">
+          <div class="card batch-switch-card">
+            <div class="card-heading">
+              <h2>Chế độ xử lý</h2>
+              <p>Giữ nguyên <strong>1 file</strong> như cũ, hoặc chuyển sang <strong>Hàng loạt</strong> để đóng dấu nhiều PDF cùng cấu hình rồi tải về một file ZIP.</p>
+            </div>
+            <div class="segmented cols-2 batch-switch" role="radiogroup" aria-label="Chế độ xử lý đóng dấu">
+              <label><input class="sr-only" type="radio" name="watermark-mode" value="single" checked><span class="segment"><strong>1 file</strong><small>Như hiện tại</small></span></label>
+              <label><input class="sr-only" type="radio" name="watermark-mode" value="batch"><span class="segment"><strong>Hàng loạt (.zip)</strong><small>Nhiều PDF</small></span></label>
+            </div>
+          </div>
+
           <div id="watermark-dropzone-wrap">
             <button class="dropzone" type="button" data-dropzone="watermark">
               <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-stamp"></use></svg></span>
@@ -1262,6 +1320,42 @@
               </div>
             </div>
           </div>
+
+          <div id="watermark-batch" class="stack batch-panel" hidden>
+            <div class="card settings-card">
+              <div class="card-heading">
+                <h2>Đóng dấu hàng loạt</h2>
+                <p>Nạp nhiều PDF (5–10+ file). Cấu hình watermark/dấu/chữ ký bên dưới được áp dụng cho mọi file; máy xử lý lần lượt rồi đóng gói một file ZIP.</p>
+              </div>
+              <button class="dropzone" type="button" data-dropzone="watermark-batch">
+                <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-stamp"></use></svg></span>
+                <span class="dz-title">Chọn nhiều PDF để đóng dấu</span>
+                <span class="dz-sub">hoặc kéo thả nhiều file PDF vào đây</span>
+                <span class="dz-hint" data-limit-hint="pdf"></span>
+              </button>
+              <input class="sr-only" id="watermark-batch-input" type="file" accept="application/pdf,.pdf" multiple>
+
+              <div class="batch-list" data-role="watermark-batch-list"></div>
+              <p class="field-hint" data-role="watermark-batch-empty">Chưa có file nào trong hàng đợi.</p>
+              <p class="summary-line" data-role="watermark-batch-summary"></p>
+
+              <div class="batch-actions">
+                <button class="btn btn-ghost btn-sm" type="button" data-action="watermark-batch-clear">Xóa hàng đợi</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-action="watermark-batch-cancel" hidden>Hủy</button>
+              </div>
+
+              <button class="btn btn-primary btn-lg btn-block" type="button" data-action="watermark-batch-run" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-stamp"></use></svg>
+                <span>Đóng dấu &amp; tải ZIP</span>
+              </button>
+              <p class="panel-error" data-error="watermark-batch" role="alert" hidden></p>
+              <div class="progress" data-progress="watermark-batch" hidden>
+                <progress max="100" value="0"></progress>
+                <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+              </div>
+            </div>
+            <div class="result-slot" data-result="watermark-batch" aria-live="polite" hidden></div>
+          </div>
         </div>
       </section>
 
@@ -1378,6 +1472,17 @@
       <!-- 8. METADATA & FLATTEN FORM -->
       <section class="tool-panel" id="panel-meta" role="tabpanel" aria-labelledby="tab-meta" data-panel="meta" tabindex="0" hidden>
         <div class="stack">
+          <div class="card batch-switch-card">
+            <div class="card-heading">
+              <h2>Chế độ xử lý</h2>
+              <p>Giữ nguyên <strong>1 file</strong> như cũ, hoặc chuyển sang <strong>Hàng loạt</strong> để xóa metadata nhiều PDF rồi tải về một file ZIP.</p>
+            </div>
+            <div class="segmented cols-2 batch-switch" role="radiogroup" aria-label="Chế độ xử lý metadata">
+              <label><input class="sr-only" type="radio" name="meta-mode" value="single" checked><span class="segment"><strong>1 file</strong><small>Như hiện tại</small></span></label>
+              <label><input class="sr-only" type="radio" name="meta-mode" value="batch"><span class="segment"><strong>Hàng loạt (.zip)</strong><small>Nhiều PDF</small></span></label>
+            </div>
+          </div>
+
           <div id="meta-dropzone-wrap">
             <button class="dropzone" type="button" data-dropzone="meta">
               <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg></span>
@@ -1497,6 +1602,42 @@
                 <div class="result-slot" data-result="meta" aria-live="polite" hidden></div>
               </div>
             </div>
+          </div>
+
+          <div id="meta-batch" class="stack batch-panel" hidden>
+            <div class="card settings-card">
+              <div class="card-heading">
+                <h2>Xóa metadata hàng loạt</h2>
+                <p>Nạp nhiều PDF (5–10+ file). Mỗi file sẽ được xóa Title/Author/Subject/Keywords rồi đóng gói tất cả vào một file ZIP.</p>
+              </div>
+              <button class="dropzone" type="button" data-dropzone="meta-batch">
+                <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg></span>
+                <span class="dz-title">Chọn nhiều PDF để xóa metadata</span>
+                <span class="dz-sub">hoặc kéo thả nhiều file PDF vào đây</span>
+                <span class="dz-hint" data-limit-hint="pdf"></span>
+              </button>
+              <input class="sr-only" id="meta-batch-input" type="file" accept="application/pdf,.pdf" multiple>
+
+              <div class="batch-list" data-role="meta-batch-list"></div>
+              <p class="field-hint" data-role="meta-batch-empty">Chưa có file nào trong hàng đợi.</p>
+              <p class="summary-line" data-role="meta-batch-summary"></p>
+
+              <div class="batch-actions">
+                <button class="btn btn-ghost btn-sm" type="button" data-action="meta-batch-clear">Xóa hàng đợi</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-action="meta-batch-cancel" hidden>Hủy</button>
+              </div>
+
+              <button class="btn btn-primary btn-lg btn-block" type="button" data-action="meta-batch-run" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span>Xóa metadata &amp; tải ZIP</span>
+              </button>
+              <p class="panel-error" data-error="meta-batch" role="alert" hidden></p>
+              <div class="progress" data-progress="meta-batch" hidden>
+                <progress max="100" value="0"></progress>
+                <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+              </div>
+            </div>
+            <div class="result-slot" data-result="meta-batch" aria-live="polite" hidden></div>
           </div>
         </div>
       </section>

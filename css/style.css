@@ -3055,3 +3055,126 @@ html[data-theme="dark"] .tab-icon.is-sticker {
     justify-content: center;
   }
 }
+
+/* ---------------- Batch processing (compress / meta / watermark) ---------------- */
+
+.batch-switch-card {
+  padding: 14px 16px;
+}
+
+.batch-switch-card .card-heading {
+  margin-bottom: 10px;
+}
+
+.batch-switch .segment {
+  min-height: 44px;
+}
+
+.batch-panel .dropzone {
+  margin-bottom: 12px;
+}
+
+.batch-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.batch-list:empty {
+  display: none;
+}
+
+.batch-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.batch-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.batch-item-name {
+  font-size: 0.86rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-item-meta {
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-status {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.batch-status[data-state="working"] {
+  color: var(--amber-text);
+  border-color: var(--amber-border);
+  background: var(--amber-soft);
+}
+
+.batch-status[data-state="done"] {
+  color: var(--success-text);
+  border-color: var(--success-border);
+  background: var(--success-soft);
+}
+
+.batch-status[data-state="error"] {
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.batch-item-remove {
+  flex: none;
+}
+
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.batch-actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+@media (max-width: 520px) {
+  .batch-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Chế độ hàng loạt: ẩn phần xem trước 1 file, giữ lại khung cấu hình dùng chung cho cả đợt. */
+.is-batch-workspace .doc-bar,
+.is-batch-workspace .preview-card {
+  display: none;
+}
+
+.is-batch-workspace .merge-layout {
+  grid-template-columns: minmax(0, 1fr);
+}

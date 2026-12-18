@@ -580,6 +580,7 @@ function initCompress() {
   if (generateButton) generateButton.addEventListener("click", generateCompress);
 
   updateCompressLabels();
+  initBatch("compress");
 }
 
 /* ------------------- 6. WATERMARK / PAGE NUMBER / SIGNATURE ------------------- */
@@ -2636,6 +2637,7 @@ function initWatermark() {
   updateWatermarkPageNav();
   renderSignatureSamples();
   renderQuickSamples();
+  initBatch("watermark");
 }
 
 /* -------------------------- 7. RASTER REDACT -------------------------- */
@@ -3544,6 +3546,460 @@ function initMeta() {
 
   resetMetaControls();
   clearMetaDisplay();
+  initBatch("meta");
+}
+
+/* ---------------- Xử lý hàng loạt (batch, đóng gói .zip) ---------------- */
+
+const BATCH_MAX_FILES = 40;
+
+// Tên file xuất mặc định cho gói ZIP của từng công cụ.
+const BATCH_CONFIG = {
+  compress: { nameId: "compress-name", defaultName: "tai-lieu-nen", verb: "nén" },
+  watermark: { nameId: "watermark-name", defaultName: "tai-lieu-dong-dau", verb: "đóng dấu" },
+  meta: { nameId: "meta-name", defaultName: "tai-lieu-metadata", verb: "xóa metadata" },
+};
+
+const batchStates = {
+  compress: newBatchState(),
+  watermark: newBatchState(),
+  meta: newBatchState(),
+};
+
+function newBatchState() {
+  return { items: [], seq: 0, running: false, mode: "single" };
+}
+
+function getBatchZip() {
+  const Zip = globalThis.JSZip;
+  if (typeof Zip !== "function") {
+    throw userError("Thư viện JSZip chưa được tải. Hãy tải lại trang rồi thử lại.");
+  }
+  return Zip;
+}
+
+function batchStatusLabel(status) {
+  switch (status) {
+    case "working":
+      return "Đang xử lý";
+    case "done":
+      return "Xong";
+    case "error":
+      return "Lỗi";
+    default:
+      return "Chờ";
+  }
+}
+
+function batchMode(tool) {
+  return getRadio(`${tool}-mode`) === "batch" ? "batch" : "single";
+}
+
+function batchItemBaseName(item) {
+  return core.sanitizeBaseName(ctx.removeExtension(item.name || ""), "tai-lieu");
+}
+
+// Tạo tên duy nhất trong ZIP: baocao.pdf, baocao (2).pdf, baocao (3).pdf…
+function uniqueZipName(base, used) {
+  const safe = core.sanitizeBaseName(base, "tai-lieu");
+  let candidate = safe;
+  let index = 2;
+  while (used.has(candidate.toLowerCase())) {
+    candidate = `${safe} (${index})`;
+    index += 1;
+  }
+  used.add(candidate.toLowerCase());
+  return `${candidate}.pdf`;
+}
+
+function readBatchNameBase(tool) {
+  const config = BATCH_CONFIG[tool];
+  if (!config) return "tai-lieu";
+  const input = document.getElementById(config.nameId);
+  return core.sanitizeBaseName(input ? input.value : config.defaultName, config.defaultName);
+}
+
+function setBatchSummary(tool, text) {
+  const node = scope(tool, `[data-role="${tool}-batch-summary"]`);
+  if (node) node.textContent = text || "";
+}
+
+function renderBatchList(tool) {
+  const st = batchStates[tool];
+  const list = scope(tool, `[data-role="${tool}-batch-list"]`);
+  if (!list) return;
+  const rows = st.items.map((item) => {
+    const row = ctx.createEl("div", "batch-item");
+    const info = ctx.createEl("div", "batch-item-info");
+    const nameEl = ctx.createEl("span", "batch-item-name", item.name);
+    nameEl.title = item.name;
+    info.append(nameEl, ctx.createEl("span", "batch-item-meta", ctx.formatBytes(item.size)));
+    const status = ctx.createEl("span", "batch-status", batchStatusLabel(item.status));
+    status.dataset.state = item.status;
+    if (item.error) status.title = item.error;
+    const remove = ctx.createEl("button", "btn btn-ghost btn-sm batch-item-remove", "Bỏ");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Bỏ ${item.name} khỏi hàng đợi`);
+    remove.disabled = st.running;
+    remove.addEventListener("click", () => removeBatchItem(tool, item.id));
+    row.append(info, status, remove);
+    return row;
+  });
+  list.replaceChildren(...rows);
+  const empty = scope(tool, `[data-role="${tool}-batch-empty"]`);
+  if (empty) empty.hidden = st.items.length > 0;
+}
+
+function updateBatchButtons(tool) {
+  const st = batchStates[tool];
+  const busy = ctx.isBusy();
+  const runButton = scope(tool, `[data-action="${tool}-batch-run"]`);
+  if (runButton) runButton.disabled = st.running || busy || st.items.length === 0;
+  const clearButton = scope(tool, `[data-action="${tool}-batch-clear"]`);
+  if (clearButton) clearButton.disabled = st.running;
+  const cancelButton = scope(tool, `[data-action="${tool}-batch-cancel"]`);
+  if (cancelButton) cancelButton.hidden = !st.running;
+}
+
+function addBatchFiles(tool, files) {
+  const st = batchStates[tool];
+  if (st.running) return;
+  const incoming = Array.from(files || []).filter(Boolean);
+  if (!incoming.length) return;
+  ctx.clearError(`${tool}-batch`);
+  ctx.clearResult(`${tool}-batch`);
+  setBatchSummary(tool, "");
+  let skipped = 0;
+  incoming.forEach((file) => {
+    if (st.items.length >= BATCH_MAX_FILES || !ctx.isPdfFile(file)) {
+      skipped += 1;
+      return;
+    }
+    st.seq += 1;
+    st.items.push({
+      id: `b-${st.seq}`,
+      file,
+      name: file.name || `tai-lieu-${st.seq}.pdf`,
+      size: file.size || 0,
+      status: "pending",
+      error: "",
+    });
+  });
+  renderBatchList(tool);
+  updateBatchButtons(tool);
+  if (skipped > 0) {
+    ctx.showToast(
+      `Đã thêm ${incoming.length - skipped} file; bỏ qua ${skipped} file không phải PDF hoặc vượt giới hạn ${BATCH_MAX_FILES} file.`,
+      "info"
+    );
+  }
+}
+
+function removeBatchItem(tool, id) {
+  const st = batchStates[tool];
+  if (st.running) return;
+  const index = st.items.findIndex((item) => item.id === id);
+  if (index < 0) return;
+  st.items.splice(index, 1);
+  renderBatchList(tool);
+  updateBatchButtons(tool);
+}
+
+function clearBatchQueue(tool) {
+  const st = batchStates[tool];
+  if (st.running) return;
+  st.items = [];
+  setBatchSummary(tool, "");
+  renderBatchList(tool);
+  updateBatchButtons(tool);
+  ctx.clearError(`${tool}-batch`);
+  ctx.clearResult(`${tool}-batch`);
+  ctx.hideProgress(`${tool}-batch`);
+}
+
+function cancelBatch(tool) {
+  const st = batchStates[tool];
+  if (!st.running) return;
+  ctx.cancelJob();
+  ctx.showToast("Đã hủy đợt xử lý hàng loạt.", "info");
+}
+
+// Ẩn/hiện cụm điều khiển chỉ dành cho chế độ 1 file (tên file xuất, nút xuất, tóm tắt).
+function setBatchSingleExtrasHidden(tool, hidden) {
+  const panel = panelOf(tool);
+  if (!panel) return;
+  const summary = panel.querySelector(`[data-role="${tool}-summary"]`);
+  if (summary) summary.hidden = hidden;
+  panel.querySelectorAll(`[data-action="generate"][data-tool="${tool}"]`).forEach((button) => {
+    button.hidden = hidden;
+  });
+  const nameInput = document.getElementById(`${tool}-name`);
+  if (nameInput) {
+    const field = nameInput.closest(".field");
+    if (field) field.hidden = hidden;
+  }
+}
+
+function applyBatchMode(tool) {
+  const panel = panelOf(tool);
+  if (!panel) return;
+  const isBatch = batchMode(tool) === "batch";
+  const workspace = document.getElementById(`${tool}-workspace`);
+  const batchPanel = document.getElementById(`${tool}-batch`);
+  if (workspace) workspace.classList.toggle("is-batch-workspace", isBatch);
+  if (batchPanel) batchPanel.hidden = !isBatch;
+  setBatchSingleExtrasHidden(tool, isBatch);
+  if (isBatch) {
+    const drop = document.getElementById(`${tool}-dropzone-wrap`);
+    const loading = document.getElementById(`${tool}-loading`);
+    if (drop) drop.hidden = true;
+    if (loading) loading.hidden = true;
+    // Ở chế độ hàng loạt, giữ khung cấu hình hiện ra để chọn chất lượng/watermark cho cả đợt.
+    if (workspace) workspace.hidden = false;
+  } else if (adv[tool].bytes) {
+    setWorkspaceView(tool);
+  } else {
+    restoreDropzoneView(tool);
+  }
+  renderBatchList(tool);
+  updateBatchButtons(tool);
+}
+
+function prepareBatchConfig(tool) {
+  if (tool === "compress") {
+    const qualityInput = $("#compress-quality");
+    const quality = clamp(Math.round(Number(qualityInput ? qualityInput.value : 65) || 65), 40, 90);
+    const scaleValue = Number(getRadio("compress-scale") || 1.5);
+    const scale = [1, 1.5, 2].includes(scaleValue) ? scaleValue : 1.5;
+    const grayscale = Boolean($("#compress-grayscale") && $("#compress-grayscale").checked);
+    return { quality, scale, grayscale };
+  }
+  if (tool === "meta") {
+    return { values: readMetadataValues(), flatten: false };
+  }
+  const options = readWatermarkOptions();
+  if (
+    !options.text.enabled &&
+    !options.stamp.enabled &&
+    !options.number.enabled &&
+    !options.signature.enabled &&
+    !options.quick.enabled
+  ) {
+    throw userError("Hãy bật ít nhất một thành phần (watermark chữ, dấu PNG, số trang, chữ ký hoặc dấu nhanh).");
+  }
+  if (options.text.enabled && !options.text.value) {
+    throw userError("Hãy nhập nội dung watermark chữ.");
+  }
+  if (options.stamp.enabled && !adv.watermark.stamp) {
+    throw userError("Hãy chọn ảnh dấu PNG trước khi đóng dấu hàng loạt.");
+  }
+  if (options.signature.enabled && !adv.watermark.signHasInk) {
+    throw userError("Chưa có chữ ký để gắn vào PDF. Hãy vẽ hoặc tải ảnh chữ ký.");
+  }
+  const stampSnapshot = adv.watermark.stamp
+    ? { bytes: adv.watermark.stamp.bytes, width: adv.watermark.stamp.width, height: adv.watermark.stamp.height }
+    : null;
+  return { options, stampSnapshot };
+}
+
+async function processBatchItem(tool, sourceBytes, shared, signature, { signal }) {
+  if (tool === "compress") {
+    const output = await compressPdfToJpeg(sourceBytes, shared, { signal });
+    return { bytes: output.bytes };
+  }
+  if (tool === "meta") {
+    const output = await writeMetadataPdf(sourceBytes, shared.values, { flatten: shared.flatten }, { signal });
+    return { bytes: output.bytes };
+  }
+  const output = await watermarkPdf(
+    sourceBytes,
+    { ...shared.options, currentPage: 1 },
+    { stamp: shared.stampSnapshot, signature },
+    { signal }
+  );
+  return { bytes: output.bytes };
+}
+
+async function runBatch(tool) {
+  const st = batchStates[tool];
+  if (st.running || !ctx.ensureIdle()) return;
+  if (!st.items.length) {
+    ctx.showToast("Hãy thêm ít nhất một file PDF vào hàng đợi.", "info");
+    return;
+  }
+  if (batchMode(tool) !== "batch") return;
+
+  let shared;
+  try {
+    shared = prepareBatchConfig(tool);
+  } catch (error) {
+    const message = core.toFriendlyError(error).message;
+    ctx.setError(`${tool}-batch`, message);
+    ctx.showToast(message, "error");
+    return;
+  }
+
+  st.running = true;
+  setBatchSummary(tool, "");
+  ctx.clearError(`${tool}-batch`);
+  ctx.clearResult(`${tool}-batch`);
+  renderBatchList(tool);
+  updateBatchButtons(tool);
+
+  const items = st.items.slice();
+  const config = BATCH_CONFIG[tool];
+
+  try {
+    await ctx.runJob(`${tool}-batch`, async ({ signal, onProgress }) => {
+      const Zip = getBatchZip();
+      const zip = new Zip();
+      const used = new Set();
+      let done = 0;
+      let failed = 0;
+      let bytesBefore = 0;
+      let bytesAfter = 0;
+
+      let signature = null;
+      if (tool === "watermark" && shared.options.signature.enabled) {
+        checkAbort(signal);
+        signature = await getSignaturePngAsset();
+        if (!signature) throw userError("Chưa có chữ ký để gắn vào PDF.");
+      }
+
+      items.forEach((item) => {
+        if (item.status !== "done") {
+          item.status = "pending";
+          item.error = "";
+        }
+      });
+
+      // Chạy lần lượt từng file để giữ RAM thấp (Safari iPhone); mỗi file bọc try/catch riêng.
+      for (let index = 0; index < items.length; index += 1) {
+        checkAbort(signal);
+        const item = items[index];
+        item.status = "working";
+        item.error = "";
+        renderBatchList(tool);
+        report(onProgress, (index / items.length) * 100, `Đang xử lý ${index + 1}/${items.length}: ${item.name}`);
+        await yieldToMain();
+
+        try {
+          const invalid = pdfValidationMessage(item.file);
+          if (invalid) throw userError(invalid);
+          if (!(await passesPdfHeader(item.file))) {
+            throw userError("File không đúng định dạng PDF (thiếu chữ ký %PDF-).");
+          }
+          const sourceBytes = new Uint8Array(await item.file.arrayBuffer());
+          checkAbort(signal);
+          const output = await processBatchItem(tool, sourceBytes, shared, signature, { signal });
+          checkAbort(signal);
+          const zipName = uniqueZipName(batchItemBaseName(item), used);
+          zip.file(zipName, output.bytes);
+          item.status = "done";
+          item.resultName = zipName;
+          done += 1;
+          bytesBefore += item.size;
+          bytesAfter += output.bytes.byteLength;
+        } catch (error) {
+          if (error && error.name === "AbortError") {
+            item.status = "pending";
+            throw error;
+          }
+          // Một file hỏng / mã hóa mật khẩu chỉ đánh dấu Lỗi cho file đó, không làm đứt cả đợt.
+          item.status = "error";
+          item.error = core.toFriendlyError(error).message;
+          failed += 1;
+        }
+
+        renderBatchList(tool);
+        report(onProgress, ((index + 1) / items.length) * 96, `Đã xử lý ${index + 1}/${items.length} file`);
+        await yieldToMain();
+      }
+
+      checkAbort(signal);
+      if (!done) {
+        throw userError(
+          `Cả ${failed} file đều lỗi nên không có gì để đóng gói. Xem trạng thái “Lỗi” trong danh sách.`
+        );
+      }
+
+      report(onProgress, 97, "Đang đóng gói ZIP…");
+      const zipBlob = await zip.generateAsync({ type: "blob", mimeType: "application/zip" });
+      checkAbort(signal);
+
+      let summary = `${done} file xong · ${failed} lỗi`;
+      if (tool === "compress") {
+        const percent = bytesBefore > 0 ? Math.round((1 - bytesAfter / bytesBefore) * 100) : 0;
+        summary = `${done} file xong · ${failed} lỗi · ${ctx.formatBytes(bytesBefore)} → ${ctx.formatBytes(
+          bytesAfter
+        )} (giảm ${percent}%)`;
+      }
+      setBatchSummary(tool, summary);
+
+      return {
+        blob: zipBlob,
+        filename: `${readBatchNameBase(tool)}.zip`,
+        meta: `${done}/${items.length} file trong ZIP · ${ctx.formatBytes(zipBlob.size)} · ${summary}`,
+        toast: `Đã ${config.verb} hàng loạt xong! File ZIP đã sẵn sàng để tải.`,
+      };
+    });
+  } finally {
+    st.running = false;
+    ctx.hideProgress(`${tool}-batch`);
+    renderBatchList(tool);
+    updateBatchButtons(tool);
+    ctx.refreshGenerateButtons();
+  }
+}
+
+function resetBatch(tool) {
+  const st = batchStates[tool];
+  st.items = [];
+  st.seq = 0;
+  st.running = false;
+  st.mode = "single";
+  const input = document.getElementById(`${tool}-batch-input`);
+  if (input) input.value = "";
+  document.querySelectorAll(`input[name="${tool}-mode"]`).forEach((radio) => {
+    radio.checked = radio.value === "single";
+  });
+  applyBatchMode(tool);
+  setBatchSummary(tool, "");
+  renderBatchList(tool);
+  updateBatchButtons(tool);
+  ctx.clearError(`${tool}-batch`);
+  ctx.clearResult(`${tool}-batch`);
+  ctx.hideProgress(`${tool}-batch`);
+}
+
+function initBatch(tool) {
+  const input = document.getElementById(`${tool}-batch-input`);
+  if (input) {
+    ctx.bindDropzone(tool, input, (files) => addBatchFiles(tool, files), `${tool}-batch`);
+  }
+  document.querySelectorAll(`input[name="${tool}-mode"]`).forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (ctx.isBusy()) {
+        document.querySelectorAll(`input[name="${tool}-mode"]`).forEach((node) => {
+          node.checked = node.value === batchStates[tool].mode;
+        });
+        ctx.showToast("Đang xử lý nên chưa thể đổi chế độ. Hãy đợi hoặc bấm Hủy.", "info");
+        return;
+      }
+      batchStates[tool].mode = batchMode(tool);
+      applyBatchMode(tool);
+      ctx.refreshGenerateButtons();
+    });
+  });
+  const runButton = scope(tool, `[data-action="${tool}-batch-run"]`);
+  if (runButton) runButton.addEventListener("click", () => runBatch(tool));
+  const cancelButton = scope(tool, `[data-action="${tool}-batch-cancel"]`);
+  if (cancelButton) cancelButton.addEventListener("click", () => cancelBatch(tool));
+  const clearButton = scope(tool, `[data-action="${tool}-batch-clear"]`);
+  if (clearButton) clearButton.addEventListener("click", () => clearBatchQueue(tool));
+  batchStates[tool].mode = batchMode(tool);
+  renderBatchList(tool);
+  updateBatchButtons(tool);
 }
 
 /* --------------------------- Exported API --------------------------- */
@@ -3655,6 +4111,10 @@ export function resetAll() {
   const mInput = $("#meta-input");
   if (mInput) mInput.value = "";
   ctx.clearError("meta-load");
+
+  resetBatch("compress");
+  resetBatch("watermark");
+  resetBatch("meta");
 }
 
 export function init(api) {

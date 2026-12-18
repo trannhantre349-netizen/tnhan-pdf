@@ -631,10 +631,10 @@ function initTabs() {
 
 /* ----------------------------- Dropzones ----------------------------- */
 
-function bindDropzone(tool, input, onFiles) {
+function bindDropzone(tool, input, onFiles, zoneKey) {
   const panel = document.getElementById(`panel-${tool}`);
   if (!panel) return;
-  const zone = $(`[data-dropzone="${tool}"]`, panel);
+  const zone = $(`[data-dropzone="${zoneKey || tool}"]`, panel);
   if (!zone) return;
 
   zone.addEventListener("click", () => {
@@ -2933,6 +2933,10 @@ function init() {
     trackUrl,
     revokeUrl,
     ensureIdle,
+    isBusy: () => state.busy,
+    cancelJob: () => {
+      if (state.job) state.job.abort();
+    },
     makeAbortError,
     showToast,
     setError,
