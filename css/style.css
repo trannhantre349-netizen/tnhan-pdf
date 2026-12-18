@@ -1009,6 +1009,58 @@ h1 {
   font-weight: 650;
 }
 
+/* Mật khẩu PDF: ô mật khẩu + nút hiện/ẩn nằm trong cùng input-group */
+.input-group input[type="password"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.2;
+  box-shadow: none;
+}
+
+.input-group input[type="password"]::placeholder {
+  color: var(--faint);
+}
+
+.input-group input[type="password"]:focus {
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.pw-toggle {
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pw-toggle:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.pw-toggle[aria-pressed="true"] {
+  background: var(--primary-soft);
+}
+
 .summary-line {
   margin: 0;
   color: var(--muted);
@@ -2573,15 +2625,9 @@ h1 {
 
 /* ============================ Đợt 3 additions ============================ */
 
-/* Sticker tab icons (13 công cụ) */
+/* Sticker tab icons (13 sticker) + tab "Mật khẩu PDF" dùng icon SVG nội bộ (14 công cụ) */
 .tool-tabs {
   grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
-}
-
-/* Ô cuối "So sánh PDF" trải ngang toàn hàng để không lẻ loi 1 mình ở hàng cuối */
-.tool-tabs > .tool-tab:last-child {
-  grid-column: 1 / -1;
-  justify-content: center;
 }
 
 .tab-text strong {

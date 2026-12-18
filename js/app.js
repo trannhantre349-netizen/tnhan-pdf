@@ -1,6 +1,7 @@
 import * as core from "./pdf-core.js";
 import * as advancedTools from "./pdf-tools.js";
 import * as extraTools from "./pdf-extra.js";
+import * as cryptoTools from "./pdf-crypto.js";
 
 const THEME_KEY = "tnhan-pdf-theme";
 const TOOLS = [
@@ -17,6 +18,7 @@ const TOOLS = [
   "nup",
   "extract",
   "compare",
+  "crypto",
 ];
 const MB = 1024 * 1024;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -41,6 +43,7 @@ const CHAIN_TARGETS = [
   { tool: "mix", label: "Trộn/Đảo" },
   { tool: "nup", label: "Ghép N-up" },
   { tool: "meta", label: "Metadata" },
+  { tool: "crypto", label: "Mật khẩu" },
 ];
 
 const LIMITS = (() => {
@@ -435,6 +438,8 @@ async function feedFileToTool(tool, file) {
     case "crop":
     case "nup":
       return extraTools.loadResultFile(tool, file);
+    case "crypto":
+      return cryptoTools.loadResultFile(tool, file);
     default:
       return false;
   }
@@ -513,6 +518,8 @@ function canGenerate(tool) {
     case "nup":
     case "extract":
       return extraTools.canGenerate(tool);
+    case "crypto":
+      return cryptoTools.canGenerate(tool);
     default:
       return false;
   }
@@ -2809,6 +2816,7 @@ async function generatePdf2img() {
 function resetAll() {
   advancedTools.resetAll();
   extraTools.resetAll();
+  cryptoTools.resetAll();
   state.jobId += 1;
   if (state.job) {
     try {
@@ -2870,6 +2878,7 @@ function resetAll() {
   clearError("watermark-load");
   clearError("redact-load");
   clearError("meta-load");
+  clearError("crypto-load");
 
   [
     "merge-input",
@@ -2881,6 +2890,7 @@ function resetAll() {
     "watermark-input",
     "redact-input",
     "meta-input",
+    "crypto-input",
   ].forEach((id) => {
     const input = document.getElementById(id);
     if (input) input.value = "";
@@ -2951,6 +2961,7 @@ function init() {
   };
   advancedTools.init(toolsApi);
   extraTools.init(toolsApi);
+  cryptoTools.init(toolsApi);
 
   const clearButton = $("#clear-all");
   if (clearButton) clearButton.addEventListener("click", resetAll);

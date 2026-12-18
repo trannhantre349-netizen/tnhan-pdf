@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; font-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; font-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';">
   <meta name="description" content="TNhan PDF Offline - gộp, sắp xếp, tách, xoay trang và chuyển đổi PDF - ảnh ngay trên trình duyệt, không tải file lên máy chủ.">
   <meta name="theme-color" id="meta-theme-color" content="#f4f7fb">
   <meta name="color-scheme" content="light dark">
@@ -152,6 +152,9 @@
     <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>
     </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/>
+    </symbol>
   </svg>
 
   <header class="app-header">
@@ -183,9 +186,9 @@
   <main class="app-shell">
     <section class="intro" aria-labelledby="page-title">
       <div class="intro-copy">
-        <p class="kicker">13 công cụ offline</p>
+        <p class="kicker">14 công cụ offline</p>
         <h1 id="page-title">PDF gọn nhẹ, xử lý ngay trên máy bạn.</h1>
-        <p class="intro-desc">Gộp, sắp xếp, tách, xoay trang, chuyển đổi PDF – ảnh, nén, đóng dấu, che thông tin, metadata, trộn xen kẽ, cắt lề, ghép N-up, trích xuất và so sánh PDF. File được xử lý hoàn toàn trong trình duyệt, không tải lên máy chủ.</p>
+        <p class="intro-desc">Gộp, sắp xếp, tách, xoay trang, chuyển đổi PDF – ảnh, nén, đóng dấu, che thông tin, metadata, trộn xen kẽ, cắt lề, ghép N-up, trích xuất, so sánh và đặt/gỡ mật khẩu PDF. File được xử lý hoàn toàn trong trình duyệt, không tải lên máy chủ.</p>
       </div>
       <ul class="intro-badges" aria-label="Cam kết riêng tư">
         <li><span class="badge-dot"></span>100% cục bộ</li>
@@ -246,6 +249,10 @@
       <button class="tool-tab" id="tab-compare" type="button" role="tab" aria-selected="false" aria-controls="panel-compare" data-tool="compare" tabindex="-1">
         <span class="tab-icon is-sticker"><img class="tab-sticker" src="./icons/tools/compare.webp" alt="" width="40" height="40" data-tool-icon="compare" decoding="async"><svg class="icon tab-fallback" aria-hidden="true"><use href="#i-compare"></use></svg></span>
         <span class="tab-text"><strong>So sánh PDF</strong><small>Song song &amp; chồng lớp đổi màu</small></span>
+      </button>
+      <button class="tool-tab" id="tab-crypto" type="button" role="tab" aria-selected="false" aria-controls="panel-crypto" data-tool="crypto" tabindex="-1">
+        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+        <span class="tab-text"><strong>Mật khẩu PDF</strong><small>Đặt hoặc gỡ mật khẩu mở file</small></span>
       </button>
     </div>
 
@@ -2189,6 +2196,125 @@
             </div>
             <div class="compare-pane compare-pane-single" data-role="compare-overlay-pane" hidden>
               <div class="compare-canvas-wrap"><canvas id="compare-canvas-overlay" aria-label="Trang chồng lớp"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 14. PDF PASSWORD (qpdf-wasm, lazy-load) -->
+      <section class="tool-panel" id="panel-crypto" role="tabpanel" aria-labelledby="tab-crypto" data-panel="crypto" tabindex="0" hidden>
+        <div class="stack">
+          <div class="card batch-switch-card">
+            <div class="card-heading">
+              <h2>Mật khẩu PDF</h2>
+              <p>Đặt mật khẩu để yêu cầu mở file, hoặc gỡ mật khẩu gốc khi bạn biết mật khẩu. Xử lý ngay trên máy, không tải file lên mạng — kể cả mật khẩu.</p>
+            </div>
+            <div class="segmented cols-2 batch-switch" role="radiogroup" aria-label="Chế độ mật khẩu">
+              <label><input class="sr-only" type="radio" name="crypto-mode" value="protect" checked><span class="segment"><strong>Đặt mật khẩu</strong><small>Yêu cầu mật khẩu để mở</small></span></label>
+              <label><input class="sr-only" type="radio" name="crypto-mode" value="remove"><span class="segment"><strong>Gỡ mật khẩu</strong><small>Cần đúng mật khẩu gốc</small></span></label>
+            </div>
+            <p class="field-hint" data-role="crypto-engine-hint">Bộ xử lý mã hóa sẽ tự tải một lần khi bạn mở công cụ này.</p>
+          </div>
+
+          <div id="crypto-dropzone-wrap">
+            <button class="dropzone" type="button" data-dropzone="crypto">
+              <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+              <span class="dz-title">Chọn một PDF để xử lý mật khẩu</span>
+              <span class="dz-sub">hoặc kéo thả file PDF vào đây</span>
+              <span class="dz-hint" data-limit-hint="pdf"></span>
+            </button>
+            <input class="sr-only" id="crypto-input" type="file" accept="application/pdf,.pdf">
+          </div>
+
+          <div class="loading-card card" id="crypto-loading" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>Đang đọc PDF…</strong>
+              <p data-role="crypto-loading-text">Chuẩn bị trang xem trước.</p>
+            </div>
+          </div>
+
+          <p class="panel-error" data-error="crypto-load" role="alert" hidden></p>
+
+          <div id="crypto-workspace" class="stack" hidden>
+            <div class="card doc-bar">
+              <div class="doc-identity">
+                <span class="file-badge file-badge-pdf" aria-hidden="true">PDF</span>
+                <div class="doc-copy">
+                  <strong data-role="doc-name"></strong>
+                  <span data-role="doc-detail"></span>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="crypto-replace">
+                <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+                Đổi PDF khác
+              </button>
+            </div>
+
+            <div class="merge-layout">
+              <div class="card preview-card">
+                <div class="preview-box" id="crypto-preview">
+                  <span class="thumb-placeholder">Đang tải trang xem trước…</span>
+                </div>
+                <dl class="info-list">
+                  <div><dt>Số trang</dt><dd data-role="crypto-pages">—</dd></div>
+                  <div><dt>Dung lượng gốc</dt><dd data-role="crypto-size">—</dd></div>
+                  <div><dt>Khổ trang đầu</dt><dd data-role="crypto-page-size">—</dd></div>
+                </dl>
+              </div>
+
+              <div class="stack">
+                <div class="card settings-card" id="crypto-settings">
+                  <div class="card-heading">
+                    <h2 data-role="crypto-heading">Đặt mật khẩu mở file</h2>
+                    <p data-role="crypto-subheading">Người mở file sẽ phải nhập đúng mật khẩu bạn đặt. Mật khẩu không được lưu lại.</p>
+                  </div>
+
+                  <div class="ram-note" role="note">
+                    <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+                    <div>
+                      <p>Mật khẩu mở file PDF — xử lý cục bộ trên máy, không gửi lên mạng.</p>
+                      <p class="ram-note-sub">Công cụ chỉ gỡ mật khẩu khi bạn biết đúng mật khẩu gốc; không bẻ khóa mật khẩu.</p>
+                    </div>
+                  </div>
+
+                  <div class="field" id="crypto-password-field">
+                    <label class="field-label" for="crypto-password" data-role="crypto-password-label">Mật khẩu mở file</label>
+                    <div class="input-group">
+                      <input id="crypto-password" type="password" autocomplete="new-password" spellcheck="false" placeholder="Nhập mật khẩu mở file">
+                      <button class="btn btn-ghost btn-sm pw-toggle" type="button" data-action="crypto-toggle-pw" aria-pressed="false" aria-label="Hiện mật khẩu">Hiện</button>
+                    </div>
+                  </div>
+
+                  <div class="field" id="crypto-confirm-field">
+                    <label class="field-label" for="crypto-password2">Xác nhận lại mật khẩu</label>
+                    <div class="input-group">
+                      <input id="crypto-password2" type="password" autocomplete="new-password" spellcheck="false" placeholder="Nhập lại mật khẩu">
+                    </div>
+                    <p class="field-hint is-error" data-role="crypto-match-hint" hidden>Hai mật khẩu không khớp nhau.</p>
+                  </div>
+
+                  <div class="field" id="crypto-name-field">
+                    <label class="field-label" for="crypto-name">Tên file xuất</label>
+                    <div class="input-group">
+                      <input id="crypto-name" type="text" value="tai-lieu-bao-mat" maxlength="80" autocomplete="off" spellcheck="false" placeholder="tai-lieu-bao-mat">
+                      <span class="input-suffix">.pdf</span>
+                    </div>
+                  </div>
+
+                  <p class="summary-line" data-role="crypto-summary">Chưa có PDF nào được chọn.</p>
+                  <button class="btn btn-primary btn-lg btn-block" type="button" data-action="generate" data-tool="crypto" disabled>
+                    <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+                    <span data-role="crypto-action-label">Đặt mật khẩu</span>
+                  </button>
+                  <p class="panel-error" data-error="crypto" role="alert" hidden></p>
+                  <div class="progress" data-progress="crypto" hidden>
+                    <progress max="100" value="0"></progress>
+                    <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+                  </div>
+                </div>
+                <div class="result-slot" data-result="crypto" hidden></div>
+              </div>
             </div>
           </div>
         </div>

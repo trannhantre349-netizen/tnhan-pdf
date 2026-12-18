@@ -1,4 +1,9 @@
-const CACHE = "tnhan-pdf-v9";
+const CACHE = "tnhan-pdf-v10";
+
+// Cache riêng cho bộ xử lý mã hóa PDF (qpdf.wasm + glue). KHÔNG precache:
+// chỉ tải & lưu khi người dùng thực sự mở công cụ Mật khẩu (lazy-load).
+const CRYPTO_CACHE = "tnhan-pdf-crypto-v1";
+const CRYPTO_ASSETS = ["./vendor/qpdf.js", "./vendor/qpdf.wasm"];
 
 const ASSETS = [
   "./index.html",
@@ -48,11 +53,35 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
+      // Giữ lại CACHE chính + cache mã hóa; dọn các phiên bản cũ khác.
+      await Promise.all(
+        keys.filter((key) => key !== CACHE && key !== CRYPTO_CACHE).map((key) => caches.delete(key))
+      );
       await self.clients.claim();
     })()
   );
 });
+
+function isCryptoAsset(pathname) {
+  return CRYPTO_ASSETS.some((asset) => pathname.endsWith(asset.replace("./", "/")));
+}
+
+// Tài nguyên mã hóa chỉ tải khi cần: cache-first trong CRYPTO_CACHE, lưu lại sau lần tải đầu.
+async function cacheFirstCrypto(request) {
+  const cache = await caches.open(CRYPTO_CACHE);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    if (response && response.ok) await cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    return new Response("Ngoại tuyến và chưa có bản lưu của bộ xử lý mã hóa PDF.", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+}
 
 async function networkFirstPage(request) {
   const cache = await caches.open(CACHE);
@@ -108,6 +137,11 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstPage(request));
+    return;
+  }
+
+  if (isCryptoAsset(url.pathname)) {
+    event.respondWith(cacheFirstCrypto(request));
     return;
   }
 
