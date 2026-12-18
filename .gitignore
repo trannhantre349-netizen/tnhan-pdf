@@ -1,0 +1,9 @@
+﻿node_modules/
+package.json
+package-lock.json
+.screenshots/
+verify-*.js
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
