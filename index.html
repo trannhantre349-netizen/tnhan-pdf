@@ -986,6 +986,19 @@
                         <input class="sr-only" id="watermark-sign-input" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
                       </div>
                       <p class="field-hint" data-role="watermark-sign-status">Chưa có chữ ký. Vẽ trực tiếp lên khung hoặc tải ảnh PNG/JPG/WebP.</p>
+                      <div class="saved-samples" data-role="sign-samples">
+                        <div class="saved-samples-head">
+                          <span class="saved-samples-title">Mẫu chữ ký đã lưu</span>
+                          <span class="saved-samples-count" data-role="sign-samples-count">0/5</span>
+                        </div>
+                        <div class="saved-samples-form">
+                          <label class="sr-only" for="watermark-sign-sample-name">Tên mẫu chữ ký</label>
+                          <input id="watermark-sign-sample-name" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Tên mẫu ngắn (VD: Ký tắt)">
+                          <button class="btn btn-secondary btn-sm" type="button" data-action="watermark-sign-sample-save">Lưu mẫu hiện tại</button>
+                        </div>
+                        <ul class="saved-samples-list" data-role="sign-samples-list" hidden></ul>
+                        <p class="field-hint" data-role="sign-samples-empty">Chưa có mẫu chữ ký nào được lưu.</p>
+                      </div>
                       <div class="form-grid form-grid-2">
                         <div class="field">
                           <label class="field-label" for="watermark-sign-pages">Trang áp dụng</label>
@@ -1090,7 +1103,26 @@
                         <input id="watermark-quick-date" type="checkbox" checked>
                         <span><strong>Kèm ngày hiện tại</strong><small>Thêm dòng “Ngày dd/mm/yyyy” bên dưới mẫu dấu</small></span>
                       </label>
+                      <div class="saved-samples" data-role="quick-samples">
+                        <div class="saved-samples-head">
+                          <span class="saved-samples-title">Mẫu dấu nhanh đã lưu</span>
+                          <span class="saved-samples-count" data-role="quick-samples-count">0/5</span>
+                        </div>
+                        <div class="saved-samples-form">
+                          <button class="btn btn-secondary btn-sm" type="button" data-action="watermark-quick-sample-save">Lưu cấu hình hiện tại</button>
+                        </div>
+                        <ul class="saved-samples-list" data-role="quick-samples-list" hidden></ul>
+                        <p class="field-hint" data-role="quick-samples-empty">Chưa có mẫu dấu nhanh nào được lưu.</p>
+                      </div>
                     </div>
+                  </div>
+
+                  <div class="saved-note" role="note">
+                    <p class="saved-note-text">Lưu cục bộ trên trình duyệt này, không gửi ra ngoài.</p>
+                    <button class="btn btn-ghost btn-sm" type="button" data-action="watermark-samples-clear-all">
+                      <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                      Xóa tất cả mẫu đã lưu
+                    </button>
                   </div>
 
                   <div class="field">

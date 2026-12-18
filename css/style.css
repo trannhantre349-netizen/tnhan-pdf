@@ -2251,6 +2251,132 @@ h1 {
   height: 36px;
 }
 
+.saved-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--thumb-bg);
+}
+
+.saved-samples-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.saved-samples-title {
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.saved-samples-count {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.saved-samples-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.saved-samples-form input[type="text"] {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.saved-samples-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-sample {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.saved-sample-preview {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 96px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.saved-sample-meta {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.saved-sample-name {
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.saved-sample-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.saved-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.saved-note-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .saved-samples-form input[type="text"] {
+    flex-basis: 100%;
+  }
+
+  .saved-note {
+    align-items: stretch;
+  }
+
+  .saved-note .btn {
+    justify-content: center;
+  }
+}
+
 .preview-toolbar {
   display: flex;
   align-items: center;

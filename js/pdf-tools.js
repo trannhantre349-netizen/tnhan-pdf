@@ -1819,7 +1819,7 @@ function onWatermarkSettingChange(event) {
   if (target.id !== "watermark-name") scheduleWatermarkPreview();
 }
 
-async function getSignaturePngAsset() {
+function buildTrimmedSignatureCanvas() {
   const pad = getSignaturePad();
   if (!pad) return null;
   const bounds = computeSignatureBounds(pad);
@@ -1835,13 +1835,21 @@ async function getSignaturePngAsset() {
   out.width = sw;
   out.height = sh;
   const c = out.getContext("2d");
-  if (!c) throw userError("Trình duyệt không hỗ trợ canvas.");
+  if (!c) return null;
   c.clearRect(0, 0, sw, sh);
   c.drawImage(pad, sx, sy, sw, sh, 0, 0, sw, sh);
+  return out;
+}
+
+async function getSignaturePngAsset() {
+  const out = buildTrimmedSignatureCanvas();
+  if (!out) return null;
+  const width = out.width;
+  const height = out.height;
   const blob = await canvasToBlob(out, "image/png");
   const bytes = new Uint8Array(await blob.arrayBuffer());
   freeCanvas(out);
-  return { bytes, width: sw, height: sh };
+  return { bytes, width, height };
 }
 
 async function watermarkPdf(sourceBytes, options, assets, { signal, onProgress } = {}) {
@@ -2203,6 +2211,348 @@ async function generateWatermark() {
   });
 }
 
+/* --------------- Mẫu đã lưu (localStorage, chỉ nằm trên trình duyệt này) --------------- */
+
+const SIGN_SAMPLES_KEY = "tnhan-pdf.sign-samples.v1";
+const QUICK_SAMPLES_KEY = "tnhan-pdf.quick-samples.v1";
+const SAVED_SAMPLE_LIMIT = 5;
+
+// Mọi truy cập localStorage đều bọc try/catch để không lỗi ở chế độ ẩn danh hoặc khi đầy dung lượng.
+function readStorageJson(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed == null ? fallback : parsed;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function writeStorageJson(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+function removeStorageKey(key) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch (error) {
+    // Bỏ qua khi bộ nhớ trình duyệt bị chặn (ẩn danh / hết dung lượng).
+  }
+}
+
+function loadSignatureSamples() {
+  const list = readStorageJson(SIGN_SAMPLES_KEY, []);
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item.dataUrl === "string" && item.dataUrl.startsWith("data:image/"))
+    .slice(0, SAVED_SAMPLE_LIMIT);
+}
+
+function saveSignatureSamples(list) {
+  const trimmed = list.slice(0, SAVED_SAMPLE_LIMIT);
+  if (trimmed.length === 0) {
+    removeStorageKey(SIGN_SAMPLES_KEY);
+    return true;
+  }
+  return writeStorageJson(SIGN_SAMPLES_KEY, trimmed);
+}
+
+function loadQuickSamples() {
+  const list = readStorageJson(QUICK_SAMPLES_KEY, []);
+  if (!Array.isArray(list)) return [];
+  return list.filter((item) => item && typeof item.preset === "string").slice(0, SAVED_SAMPLE_LIMIT);
+}
+
+function saveQuickSamples(list) {
+  const trimmed = list.slice(0, SAVED_SAMPLE_LIMIT);
+  if (trimmed.length === 0) {
+    removeStorageKey(QUICK_SAMPLES_KEY);
+    return true;
+  }
+  return writeStorageJson(QUICK_SAMPLES_KEY, trimmed);
+}
+
+// Đọc CSP meta của index.html: chỉ dùng ảnh data: khi img-src cho phép, ngược lại vẽ bằng <canvas>.
+function cspAllowsImageData() {
+  try {
+    const meta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    const content = meta ? meta.getAttribute("content") || "" : "";
+    const match = content.match(/img-src([^;]*)/i);
+    if (!match) return false;
+    return /data:/i.test(match[1]);
+  } catch (error) {
+    return false;
+  }
+}
+
+function setSampleCount(role, count) {
+  setText(`[data-role="${role}"]`, `${count}/${SAVED_SAMPLE_LIMIT}`);
+}
+
+function quickColorName(hex) {
+  const value = String(hex || "").replace("#", "");
+  if (value.length !== 6) return "Khác";
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  if ([r, g, b].some((n) => Number.isNaN(n))) return "Khác";
+  if (r < 60 && g < 60 && b < 60) return "Đen";
+  if (r >= g && r >= b) return "Đỏ";
+  if (g >= r && g >= b) return "Xanh";
+  return "Khác";
+}
+
+function sampleActionButton(text, dataset) {
+  const button = ctx.createEl("button", "btn btn-ghost btn-sm", text);
+  button.type = "button";
+  Object.keys(dataset).forEach((key) => {
+    button.dataset[key] = dataset[key];
+  });
+  return button;
+}
+
+function buildSamplePreview(dataUrl) {
+  if (cspAllowsImageData()) {
+    const img = ctx.createEl("img", "saved-sample-preview", "");
+    img.alt = "";
+    img.decoding = "async";
+    img.src = dataUrl;
+    return img;
+  }
+  const canvas = ctx.createEl("canvas", "saved-sample-preview", "");
+  canvas.setAttribute("aria-hidden", "true");
+  loadImage(dataUrl)
+    .then((img) => {
+      const c = canvas.getContext("2d");
+      if (!c || !img.naturalWidth || !img.naturalHeight) return;
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      c.drawImage(img, 0, 0);
+    })
+    .catch(() => {
+      // Bỏ qua ảnh mẫu lỗi.
+    });
+  return canvas;
+}
+
+function renderSignatureSamples() {
+  const samples = loadSignatureSamples();
+  const listNode = scope("watermark", '[data-role="sign-samples-list"]');
+  const emptyNode = scope("watermark", '[data-role="sign-samples-empty"]');
+  setSampleCount("sign-samples-count", samples.length);
+  if (!listNode) return;
+  listNode.replaceChildren();
+  samples.forEach((sample) => {
+    const item = ctx.createEl("li", "saved-sample");
+    item.appendChild(buildSamplePreview(sample.dataUrl));
+    const meta = ctx.createEl("div", "saved-sample-meta");
+    meta.appendChild(ctx.createEl("span", "saved-sample-name", sample.name));
+    const actions = ctx.createEl("div", "saved-sample-actions");
+    actions.appendChild(sampleActionButton("Dùng", { sampleUse: sample.id }));
+    actions.appendChild(sampleActionButton("Xóa", { sampleDelete: sample.id }));
+    meta.appendChild(actions);
+    item.appendChild(meta);
+    listNode.appendChild(item);
+  });
+  listNode.hidden = samples.length === 0;
+  if (emptyNode) emptyNode.hidden = samples.length > 0;
+}
+
+function renderQuickSamples() {
+  const samples = loadQuickSamples();
+  const listNode = scope("watermark", '[data-role="quick-samples-list"]');
+  const emptyNode = scope("watermark", '[data-role="quick-samples-empty"]');
+  setSampleCount("quick-samples-count", samples.length);
+  if (!listNode) return;
+  listNode.replaceChildren();
+  samples.forEach((sample) => {
+    const parts = [quickPresetLabel(sample.preset), quickColorName(sample.color)];
+    if (sample.ticket) parts.push(sample.ticket);
+    if (sample.date) parts.push("kèm ngày");
+    const item = ctx.createEl("li", "saved-sample");
+    const meta = ctx.createEl("div", "saved-sample-meta");
+    meta.appendChild(ctx.createEl("span", "saved-sample-name", parts.join(" · ")));
+    const actions = ctx.createEl("div", "saved-sample-actions");
+    actions.appendChild(sampleActionButton("Dùng", { sampleUse: sample.id }));
+    actions.appendChild(sampleActionButton("Xóa", { sampleDelete: sample.id }));
+    meta.appendChild(actions);
+    item.appendChild(meta);
+    listNode.appendChild(item);
+  });
+  listNode.hidden = samples.length === 0;
+  if (emptyNode) emptyNode.hidden = samples.length > 0;
+}
+
+function saveCurrentSignatureSample() {
+  if (!ctx.ensureIdle()) return;
+  const nameInput = $("#watermark-sign-sample-name");
+  const name = nameInput ? String(nameInput.value || "").trim().slice(0, 24) : "";
+  if (!name) {
+    ctx.showToast("Nhập tên ngắn cho mẫu chữ ký rồi lưu.", "error");
+    return;
+  }
+  const canvas = buildTrimmedSignatureCanvas();
+  if (!canvas) {
+    ctx.showToast("Chưa có nét chữ ký để lưu. Hãy vẽ hoặc tải ảnh trước.", "error");
+    return;
+  }
+  let dataUrl = "";
+  try {
+    dataUrl = canvas.toDataURL("image/png");
+  } catch (error) {
+    dataUrl = "";
+  }
+  freeCanvas(canvas);
+  if (!dataUrl) {
+    ctx.showToast("Không mã hóa được mẫu chữ ký.", "error");
+    return;
+  }
+  const samples = loadSignatureSamples();
+  if (samples.length >= SAVED_SAMPLE_LIMIT) {
+    ctx.showToast(`Chỉ lưu tối đa ${SAVED_SAMPLE_LIMIT} mẫu chữ ký. Hãy xóa bớt một mẫu.`, "error");
+    return;
+  }
+  samples.push({ id: `sig-${Date.now().toString(36)}`, name, dataUrl, ts: Date.now() });
+  if (!saveSignatureSamples(samples)) {
+    ctx.showToast("Không lưu được mẫu: bộ nhớ trình duyệt đầy hoặc đang ở chế độ ẩn danh.", "error");
+    return;
+  }
+  if (nameInput) nameInput.value = "";
+  renderSignatureSamples();
+  ctx.showToast(`Đã lưu mẫu chữ ký “${name}”.`, "success");
+}
+
+async function applySignatureSample(id) {
+  if (!ctx.ensureIdle()) return;
+  const sample = loadSignatureSamples().find((item) => item.id === id);
+  if (!sample) return;
+  const pad = getSignaturePad();
+  if (!pad) return;
+  const c = pad.getContext("2d");
+  if (!c) return;
+  let img;
+  try {
+    img = await loadImage(sample.dataUrl);
+  } catch (error) {
+    ctx.showToast("Không nạp được mẫu chữ ký đã lưu.", "error");
+    return;
+  }
+  if (!img.naturalWidth || !img.naturalHeight) return;
+  const scale = Math.min(pad.width / img.naturalWidth, pad.height / img.naturalHeight, 1);
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  c.clearRect(0, 0, pad.width, pad.height);
+  c.drawImage(img, Math.round((pad.width - w) / 2), Math.round((pad.height - h) / 2), w, h);
+  refreshSignatureState(`Đã dùng mẫu chữ ký “${sample.name}”. Chọn trang áp dụng, vị trí, kích thước.`);
+  ctx.showToast(`Đã điền mẫu chữ ký “${sample.name}”.`, "success");
+}
+
+function deleteSignatureSample(id) {
+  saveSignatureSamples(loadSignatureSamples().filter((item) => item.id !== id));
+  renderSignatureSamples();
+}
+
+function currentQuickSampleConfig() {
+  const valueOf = (selector, fallback) => {
+    const node = $(selector);
+    return node ? node.value : fallback;
+  };
+  const isChecked = (selector, fallback) => {
+    const node = $(selector);
+    return node ? node.checked : fallback;
+  };
+  const sizeValue = Number(valueOf("#watermark-quick-size", 28));
+  return {
+    preset: valueOf("#watermark-quick-preset", "DA_DUYET") || "DA_DUYET",
+    color: valueOf("#watermark-quick-color", "#d0342c") || "#d0342c",
+    ticket: String(valueOf("#watermark-quick-ticket", "")).trim().slice(0, 40),
+    date: isChecked("#watermark-quick-date", true),
+    sizePct: clamp(Number.isFinite(sizeValue) ? sizeValue : 28, 14, 60),
+  };
+}
+
+function saveCurrentQuickSample() {
+  if (!ctx.ensureIdle()) return;
+  const config = currentQuickSampleConfig();
+  const samples = loadQuickSamples();
+  const duplicate = samples.some(
+    (item) =>
+      item.preset === config.preset &&
+      item.color === config.color &&
+      item.ticket === config.ticket &&
+      Boolean(item.date) === config.date &&
+      Number(item.sizePct) === config.sizePct
+  );
+  if (duplicate) {
+    ctx.showToast("Cấu hình dấu nhanh này đã có trong danh sách mẫu.", "info");
+    return;
+  }
+  if (samples.length >= SAVED_SAMPLE_LIMIT) {
+    ctx.showToast(`Chỉ lưu tối đa ${SAVED_SAMPLE_LIMIT} mẫu dấu nhanh. Hãy xóa bớt một mẫu.`, "error");
+    return;
+  }
+  samples.push({ id: `qk-${Date.now().toString(36)}`, ...config, ts: Date.now() });
+  if (!saveQuickSamples(samples)) {
+    ctx.showToast("Không lưu được mẫu: bộ nhớ trình duyệt đầy hoặc đang ở chế độ ẩn danh.", "error");
+    return;
+  }
+  renderQuickSamples();
+  ctx.showToast("Đã lưu mẫu dấu nhanh.", "success");
+}
+
+function applyQuickSample(id) {
+  const sample = loadQuickSamples().find((item) => item.id === id);
+  if (!sample) return;
+  const setNodeValue = (selector, value) => {
+    const node = $(selector);
+    if (node) node.value = value;
+  };
+  setNodeValue("#watermark-quick-preset", sample.preset);
+  setNodeValue("#watermark-quick-color", sample.color || "#d0342c");
+  setNodeValue("#watermark-quick-ticket", sample.ticket || "");
+  setNodeValue("#watermark-quick-size", String(sample.sizePct || 28));
+  const dateNode = $("#watermark-quick-date");
+  if (dateNode) dateNode.checked = Boolean(sample.date);
+  const enabled = $("#watermark-quick-enabled");
+  if (enabled) enabled.checked = true;
+  updateWatermarkLabels();
+  ctx.refreshGenerateButtons();
+  scheduleWatermarkPreview();
+  ctx.showToast(`Đã điền mẫu dấu “${quickPresetLabel(sample.preset)}”.`, "success");
+}
+
+function deleteQuickSample(id) {
+  saveQuickSamples(loadQuickSamples().filter((item) => item.id !== id));
+  renderQuickSamples();
+}
+
+function clearAllSavedSamples() {
+  removeStorageKey(SIGN_SAMPLES_KEY);
+  removeStorageKey(QUICK_SAMPLES_KEY);
+  renderSignatureSamples();
+  renderQuickSamples();
+  ctx.showToast("Đã xóa tất cả mẫu đã lưu trên trình duyệt này.", "success");
+}
+
+function handleSampleListClick(event, onUse, onDelete) {
+  const target = event.target;
+  if (!target || !target.closest) return;
+  const useButton = target.closest("[data-sample-use]");
+  if (useButton) {
+    onUse(useButton.dataset.sampleUse);
+    return;
+  }
+  const deleteButton = target.closest("[data-sample-delete]");
+  if (deleteButton) onDelete(deleteButton.dataset.sampleDelete);
+}
+
 function initWatermark() {
   const input = $("#watermark-input");
   ctx.bindDropzone("watermark", input, (files) => handleWatermarkFile(files[0]));
@@ -2255,6 +2605,26 @@ function initWatermark() {
   const signClear = scope("watermark", '[data-action="watermark-sign-clear"]');
   if (signClear) signClear.addEventListener("click", clearSignature);
 
+  const signSampleSave = scope("watermark", '[data-action="watermark-sign-sample-save"]');
+  if (signSampleSave) signSampleSave.addEventListener("click", saveCurrentSignatureSample);
+  const quickSampleSave = scope("watermark", '[data-action="watermark-quick-sample-save"]');
+  if (quickSampleSave) quickSampleSave.addEventListener("click", saveCurrentQuickSample);
+  const samplesClearAll = scope("watermark", '[data-action="watermark-samples-clear-all"]');
+  if (samplesClearAll) samplesClearAll.addEventListener("click", clearAllSavedSamples);
+
+  const signSamplesList = scope("watermark", '[data-role="sign-samples-list"]');
+  if (signSamplesList) {
+    signSamplesList.addEventListener("click", (event) =>
+      handleSampleListClick(event, applySignatureSample, deleteSignatureSample)
+    );
+  }
+  const quickSamplesList = scope("watermark", '[data-role="quick-samples-list"]');
+  if (quickSamplesList) {
+    quickSamplesList.addEventListener("click", (event) =>
+      handleSampleListClick(event, applyQuickSample, deleteQuickSample)
+    );
+  }
+
   initSignaturePad();
   initQuickDrag();
 
@@ -2264,6 +2634,8 @@ function initWatermark() {
   resetWatermarkControls();
   updateWatermarkLabels();
   updateWatermarkPageNav();
+  renderSignatureSamples();
+  renderQuickSamples();
 }
 
 /* -------------------------- 7. RASTER REDACT -------------------------- */
