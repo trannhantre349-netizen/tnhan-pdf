@@ -1991,6 +1991,17 @@ h1 {
 }
 
 @media (max-width: 520px) {
+  .brand-text,
+  .privacy-chip {
+    display: none;
+  }
+
+  .header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
   .intro {
     margin-bottom: 16px;
   }
