@@ -1,4 +1,4 @@
-const CACHE = "tnhan-pdf-v14";
+const CACHE = "tnhan-pdf-v15";
 
 // Cache riêng cho bộ xử lý mã hóa PDF (qpdf.wasm + glue). KHÔNG precache:
 // chỉ tải & lưu khi người dùng thực sự mở công cụ Mật khẩu (lazy-load).
