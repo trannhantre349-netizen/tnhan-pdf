@@ -155,6 +155,9 @@
     <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/>
     </symbol>
+    <symbol id="i-audit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="8" y="3" width="12" height="18" rx="2"/><path d="M16 8h-5M16 12h-5M16 16h-5"/><path d="M4 7h.01M4 12h.01M4 17h.01"/>
+    </symbol>
   </svg>
 
   <header class="app-header">
@@ -202,7 +205,7 @@
 
     <section class="intro" aria-labelledby="page-title">
       <div class="intro-copy">
-        <p class="kicker">14 công cụ offline</p>
+        <p class="kicker">15 công cụ offline</p>
         <h1 id="page-title">PDF gọn nhẹ, xử lý ngay trên máy bạn.</h1>
         <p class="intro-desc">Gộp, sắp xếp, tách, xoay trang, chuyển đổi PDF – ảnh, nén, đóng dấu, che thông tin, metadata, trộn xen kẽ, cắt lề, ghép N-up, trích xuất, so sánh và đặt/gỡ mật khẩu PDF. File được xử lý hoàn toàn trong trình duyệt, không tải lên máy chủ.</p>
       </div>
@@ -269,6 +272,10 @@
       <button class="tool-tab" id="tab-crypto" type="button" role="tab" aria-selected="false" aria-controls="panel-crypto" data-tool="crypto" tabindex="-1">
         <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
         <span class="tab-text"><strong>Mật khẩu PDF</strong><small>Đặt hoặc gỡ mật khẩu mở file</small></span>
+      </button>
+      <button class="tool-tab" id="tab-audit" type="button" role="tab" aria-selected="false" aria-controls="panel-audit" data-tool="audit" tabindex="-1">
+        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-audit"></use></svg></span>
+        <span class="tab-text"><strong>Kiểm toán PDF</strong><small>Quét hàng loạt, xuất CSV/HTML</small></span>
       </button>
     </div>
 
@@ -2361,6 +2368,87 @@
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- 15. AUDIT (KIỂM TOÁN HÀNG LOẠT) -->
+      <section class="tool-panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" data-panel="audit" tabindex="0" hidden>
+        <div class="stack">
+          <div class="card settings-card">
+            <div class="card-heading">
+              <h2>Kiểm toán hàng loạt PDF</h2>
+              <p>Nạp nhiều PDF (thêm nhiều đợt) để quét cấu trúc: khổ trang, chữ ký số, thiết lập bảo vệ, metadata, XMP và thành phần tự động — xử lý hoàn toàn cục bộ.</p>
+            </div>
+            <button class="dropzone" type="button" data-dropzone="audit">
+              <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-audit"></use></svg></span>
+              <span class="dz-title">Chọn nhiều PDF để kiểm toán</span>
+              <span class="dz-sub">hoặc kéo thả nhiều file PDF — trùng tên + dung lượng sẽ bị bỏ qua</span>
+              <span class="dz-hint" data-limit-hint="pdf"></span>
+            </button>
+            <input class="sr-only" id="audit-input" type="file" accept="application/pdf,.pdf" multiple>
+
+            <div class="batch-list" data-role="audit-list"></div>
+            <p class="field-hint" data-role="audit-empty">Chưa có file nào trong hàng đợi.</p>
+            <p class="summary-line" data-role="audit-summary"></p>
+
+            <div class="batch-actions">
+              <button class="btn btn-ghost btn-sm" type="button" data-action="audit-clear">Xóa hàng đợi</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-action="audit-cancel" hidden>Hủy</button>
+            </div>
+
+            <button class="btn btn-primary btn-lg btn-block" type="button" data-action="audit-run" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+              <span>Kiểm toán &amp; xuất báo cáo</span>
+            </button>
+
+            <div class="batch-actions" data-role="audit-export-actions" hidden>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="audit-export-csv" disabled>Tải CSV</button>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="audit-export-html" disabled>Báo cáo HTML (in PDF)</button>
+            </div>
+            <p class="panel-error" data-error="audit" role="alert" hidden></p>
+            <div class="progress" data-progress="audit" hidden>
+              <progress max="100" value="0"></progress>
+              <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+            </div>
+          </div>
+
+          <div class="card preview-card" data-role="audit-report-card" hidden>
+            <div class="card-heading">
+              <h2>Tổng quan kiểm toán</h2>
+              <p>Chỉ báo phát hiện nhanh trên cấu trúc file — không phải xác minh mật mã.</p>
+            </div>
+            <div class="audit-kpis" data-role="audit-kpis"></div>
+            <div class="audit-table-wrap">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>Tên file</th>
+                    <th>dung lượng KB</th>
+                    <th>PDF</th>
+                    <th>Trang</th>
+                    <th>Khổ trang</th>
+                    <th>Trộn</th>
+                    <th>Bảo vệ</th>
+                    <th>Chữ ký</th>
+                    <th>Form</th>
+                    <th>Ann.</th>
+                    <th>Metadata</th>
+                    <th>XMP</th>
+                    <th>JS/OA/Nhúng</th>
+                    <th>Trạng thái</th>
+                    <th>Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody data-role="audit-tbody"></tbody>
+              </table>
+            </div>
+            <div class="batch-actions">
+              <button class="btn btn-ghost btn-sm" type="button" data-action="audit-page-prev">&larr; Trước</button>
+              <span class="summary-line" data-role="audit-page-label"></span>
+              <button class="btn btn-ghost btn-sm" type="button" data-action="audit-page-next">Sau &rarr;</button>
+            </div>
+          </div>
+          <div class="result-slot" data-result="audit" aria-live="polite" hidden></div>
         </div>
       </section>
     </div>

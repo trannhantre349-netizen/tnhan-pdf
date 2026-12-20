@@ -1,4 +1,4 @@
-const CACHE = "tnhan-pdf-v16";
+const CACHE = "tnhan-pdf-v17";
 
 // Cache riêng cho bộ xử lý mã hóa PDF (qpdf.wasm + glue). KHÔNG precache:
 // chỉ tải & lưu khi người dùng thực sự mở công cụ Mật khẩu (lazy-load).
@@ -22,6 +22,7 @@ const ASSETS = [
   "./js/pdf-core.js",
   "./js/pdf-tools.js",
   "./js/pdf-security.js",
+  "./js/pdf-audit.js",
   "./js/pdf-extra.js",
   "./manifest.webmanifest",
   "./icons/favicon.svg",

@@ -2,6 +2,7 @@ import * as core from "./pdf-core.js";
 import * as advancedTools from "./pdf-tools.js";
 import * as extraTools from "./pdf-extra.js";
 import * as cryptoTools from "./pdf-crypto.js";
+import * as auditTools from "./pdf-audit.js";
 
 const THEME_KEY = "tnhan-pdf-theme";
 const TOOLS = [
@@ -19,6 +20,7 @@ const TOOLS = [
   "extract",
   "compare",
   "crypto",
+  "audit",
 ];
 const MB = 1024 * 1024;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -719,6 +721,8 @@ function canGenerate(tool) {
       return extraTools.canGenerate(tool);
     case "crypto":
       return cryptoTools.canGenerate(tool);
+    case "audit":
+      return auditTools.canGenerate(tool);
     default:
       return false;
   }
@@ -3164,6 +3168,7 @@ function init() {
   advancedTools.init(toolsApi);
   extraTools.init(toolsApi);
   cryptoTools.init(toolsApi);
+  auditTools.init(toolsApi);
 
   const clearButton = $("#clear-all");
   if (clearButton) clearButton.addEventListener("click", resetAll);

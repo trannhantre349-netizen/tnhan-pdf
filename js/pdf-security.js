@@ -137,6 +137,17 @@ export function scanPdfBytes(bytes) {
   }
 }
 
+// Đếm một token PDF bất kỳ ngoài vùng stream (dùng cho /Encrypt, /Perms...).
+export function countPdfToken(bytes, token) {
+  try {
+    if (!bytes || !bytes.byteLength || !token) return 0;
+    const text = new TextDecoder("latin1").decode(bytes);
+    return countTokenOutsideStreams(text, streamRanges(text), token);
+  } catch (error) {
+    return 0;
+  }
+}
+
 function deref(doc, object) {
   try {
     if (!object) return null;
