@@ -1,4 +1,5 @@
 import * as core from "./pdf-core.js";
+import * as security from "./pdf-security.js";
 import * as pdfjsLib from "../vendor/pdf.min.mjs";
 
 const PDF_MIME = "application/pdf";
@@ -451,7 +452,7 @@ async function generateMix() {
       return {
         blob,
         filename: `${base}.pdf`,
-        meta: `${output.pageCount} trang đảo ngược · ${ctx.formatBytes(blob.size)}`,
+        meta: `${output.pageCount} trang đảo ngược · ${ctx.formatBytes(blob.size)}${security.signatureSuffix(mix.bytesA)}`,
         toast: "Đã đảo ngược thứ tự trang!",
       };
     });
@@ -470,7 +471,11 @@ async function generateMix() {
       filename: `${base}.pdf`,
       meta: `${output.pageCount} trang · ${options.oddFirst ? "lẻ trước" : "chẵn trước"}${
         options.reverseB ? " · B đảo ngược" : ""
-      } · ${ctx.formatBytes(blob.size)}`,
+      } · ${ctx.formatBytes(blob.size)}${
+        [mix.bytesA, mix.bytesB].some((b) => security.scanPdfBytes(b).signature.suspected)
+          ? " · có dấu hiệu chữ ký số (bản sao có thể làm mất hiệu lực)"
+          : ""
+      }`,
       toast: "Đã trộn xen kẽ hai mặt!",
     };
   });
@@ -899,7 +904,7 @@ async function generateCrop() {
       return {
         blob,
         filename: `${base}.pdf`,
-        meta: `${output.changed}/${output.pageCount} trang · cắt lề ${applyLabel} · ${ctx.formatBytes(blob.size)}`,
+        meta: `${output.changed}/${output.pageCount} trang · cắt lề ${applyLabel} · ${ctx.formatBytes(blob.size)}${security.signatureSuffix(bytes)}`,
         toast: "Đã cắt lề bằng CropBox!",
       };
     });
@@ -920,7 +925,7 @@ async function generateCrop() {
       filename: `${base}.pdf`,
       meta: `${output.pageCount} trang · khổ ${options.size.toUpperCase()} (${options.orient}) · ${ctx.formatBytes(
         blob.size
-      )}`,
+      )}${security.signatureSuffix(bytes)}`,
       toast: "Đã đồng bộ khổ giấy (giữ vector sắc nét)!",
     };
   });
@@ -1209,7 +1214,7 @@ async function generateNup() {
         filename: `${base}.pdf`,
         meta: `${output.pageCount} tờ · ${options.per} trang/tờ · ${options.size.toUpperCase()} · ${ctx.formatBytes(
           blob.size
-        )}`,
+        )}${security.signatureSuffix(bytes)}`,
         toast: "Đã ghép N-up bằng ảnh vector sắc nét!",
       };
     });
@@ -1228,7 +1233,7 @@ async function generateNup() {
       filename: `${base}.pdf`,
       meta: `${output.pageCount} trang · chia đôi ${options.axis === "horizontal" ? "ngang" : "dọc"} · ${ctx.formatBytes(
         blob.size
-      )}`,
+      )}${security.signatureSuffix(bytes)}`,
       toast: "Đã chia đôi trang!",
     };
   });

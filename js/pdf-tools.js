@@ -1,4 +1,5 @@
 import * as core from "./pdf-core.js";
+import * as security from "./pdf-security.js";
 
 const TEXT_FONT_FAMILY =
   'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -68,6 +69,10 @@ const adv = {
     meta: null,
     fields: [],
     formError: "",
+    scan: null,
+    sigStruct: null,
+    hasXmp: false,
+    dates: { created: null, modified: null },
   },
 };
 
@@ -550,6 +555,7 @@ async function generateCompress() {
     } · ${ctx.formatBytes(blob.size)}`;
     if (originalSize > 0) meta += ` · gốc ${ctx.formatBytes(originalSize)}`;
     if (output.clampedPages > 0) meta += ` · ${output.clampedPages} trang giới hạn độ phân giải`;
+    meta += security.signatureSuffix(bytes);
     return {
       blob,
       filename: `${base}.pdf`,
@@ -2206,7 +2212,7 @@ async function generateWatermark() {
     return {
       blob,
       filename: `${base}.pdf`,
-      meta: `${output.pageCount} trang · ${parts.join(" + ")} · ${ctx.formatBytes(blob.size)}`,
+      meta: `${output.pageCount} trang · ${parts.join(" + ")} · ${ctx.formatBytes(blob.size)}${security.signatureSuffix(bytes)}`,
       toast: "Đã gắn watermark / số trang / chữ ký vào PDF!",
     };
   });
@@ -3115,7 +3121,7 @@ async function generateRedact() {
     return {
       blob,
       filename: `${base}.pdf`,
-      meta: `${output.pageCount} trang · ${total} vùng che · xuất dạng ảnh raster (đã xóa lớp chữ ẩn) · ${ctx.formatBytes(blob.size)}`,
+      meta: `${output.pageCount} trang · ${total} vùng che · xuất dạng ảnh raster (đã xóa lớp chữ ẩn) · ${ctx.formatBytes(blob.size)}${security.signatureSuffix(bytes)}`,
       toast: "Đã che thông tin và xuất PDF dạng ảnh an toàn!",
     };
   });
@@ -3176,6 +3182,26 @@ function updateMetaSummary() {
   summary.textContent = `${mt.numPages} trang · ${formPart} · để trống trường nào sẽ xóa metadata trường đó khi xuất.`;
 }
 
+function fmtMetaDate(value) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  try {
+    return date.toLocaleString("vi-VN", { hour12: false });
+  } catch (error) {
+    return date.toISOString();
+  }
+}
+
+function metaSignatureSuspected() {
+  const mt = adv.meta;
+  const byteHit = Boolean(mt.scan && mt.scan.signature && mt.scan.signature.suspected);
+  const structHit = Boolean(
+    mt.sigStruct && (mt.sigStruct.sigFields > 0 || mt.sigStruct.perms)
+  );
+  return byteHit || structHit;
+}
+
 function clearMetaDisplay() {
   updateMetaSummary();
   setText('#panel-meta [data-role="meta-current-title"]', "—");
@@ -3185,7 +3211,21 @@ function clearMetaDisplay() {
   setText('#panel-meta [data-role="meta-pages"]', "—");
   setText('#panel-meta [data-role="meta-creator"]', "—");
   setText('#panel-meta [data-role="meta-producer"]', "—");
+  setText('#panel-meta [data-role="meta-current-created"]', "—");
+  setText('#panel-meta [data-role="meta-current-modified"]', "—");
+  setText('#panel-meta [data-role="meta-current-xmp"]', "—");
+  setText('#panel-meta [data-role="meta-current-sig"]', "—");
   setText('#panel-meta [data-role="meta-fields-count"]', "—");
+  const banner = scope("meta", '[data-role="meta-sig-banner"]');
+  if (banner) banner.hidden = true;
+  setText('#panel-meta [data-role="meta-security-summary"]', "Chưa quét.");
+  const secList = scope("meta", '[data-role="meta-security-list"]');
+  if (secList) {
+    secList.replaceChildren();
+    secList.hidden = true;
+  }
+  const stripBox = $("#meta-strip-active");
+  if (stripBox) stripBox.checked = false;
   const list = scope("meta", '[data-role="meta-field-list"]');
   if (list) {
     list.replaceChildren();
@@ -3205,6 +3245,10 @@ function disposeMetaContent() {
   mt.meta = null;
   mt.fields = [];
   mt.formError = "";
+  mt.scan = null;
+  mt.sigStruct = null;
+  mt.hasXmp = false;
+  mt.dates = { created: null, modified: null };
   clearMetaDisplay();
 }
 
@@ -3219,6 +3263,13 @@ function populateMetaDisplay() {
   setText('#panel-meta [data-role="meta-pages"]', `${mt.numPages} trang`);
   setText('#panel-meta [data-role="meta-creator"]', valueOrDash(meta.creator));
   setText('#panel-meta [data-role="meta-producer"]', valueOrDash(meta.producer));
+  setText('#panel-meta [data-role="meta-current-created"]', fmtMetaDate(mt.dates.created));
+  setText('#panel-meta [data-role="meta-current-modified"]', fmtMetaDate(mt.dates.modified));
+  setText('#panel-meta [data-role="meta-current-xmp"]', mt.hasXmp ? "Có" : "Không");
+  setText(
+    '#panel-meta [data-role="meta-current-sig"]',
+    metaSignatureSuspected() ? "Có dấu hiệu" : "Không phát hiện"
+  );
   setText(
     '#panel-meta [data-role="meta-fields-count"]',
     mt.formError ? "Không đọc được" : `${mt.fields.length} ô`
@@ -3239,6 +3290,25 @@ function populateMetaDisplay() {
       formNote.textContent = `Tìm thấy ${mt.fields.length} ô biểu mẫu AcroForm. Bấm nút để làm phẳng và xuất PDF.`;
     } else {
       formNote.textContent = "PDF này không có ô biểu mẫu AcroForm. Nút làm phẳng sẽ báo lỗi gọn nếu bấm.";
+    }
+  }
+
+  const banner = scope("meta", '[data-role="meta-sig-banner"]');
+  if (banner) banner.hidden = !metaSignatureSuspected();
+
+  const secSummary = scope("meta", '[data-role="meta-security-summary"]');
+  const secList = scope("meta", '[data-role="meta-security-list"]');
+  if (secList) {
+    secList.replaceChildren();
+    const items = mt.scan && Array.isArray(mt.scan.active) ? mt.scan.active : [];
+    items.forEach((item) => {
+      secList.appendChild(ctx.createEl("li", "", `${item.label}: ${item.count}`));
+    });
+    secList.hidden = items.length === 0;
+    if (secSummary) {
+      secSummary.textContent = items.length
+        ? `Phát hiện ${items.length} loại thành phần tự động đáng chú ý (chỉ báo nhanh, không thực thi).`
+        : "Không phát hiện /JavaScript, /JS, /OpenAction, /AA, /Launch hay /EmbeddedFile ngoài vùng stream.";
     }
   }
   updateMetaSummary();
@@ -3322,11 +3392,23 @@ async function writeMetadataPdf(sourceBytes, values, options, { signal, onProgre
   const numPages = doc.getPageCount();
   if (!numPages) throw userError("PDF không có trang nào.");
 
+  let infoRemoved = 0;
+  let stripped = null;
   try {
-    applyMetadataValues(doc, values);
+    if (options.clean) {
+      report(onProgress, 30, "Đang xóa toàn bộ metadata & XMP…");
+      infoRemoved = security.clearAllMetadata(doc, lib);
+    } else {
+      applyMetadataValues(doc, values);
+    }
   } catch (error) {
     if (error && error.name === "UserFacingError") throw error;
     throw userError(`Không ghi được metadata: ${core.toFriendlyError(error).message}`);
+  }
+
+  if (options.stripActive) {
+    report(onProgress, 40, "Đang loại bỏ JS/OpenAction…");
+    stripped = security.stripActiveContent(doc, lib);
   }
 
   let flattenedFields = 0;
@@ -3370,7 +3452,7 @@ async function writeMetadataPdf(sourceBytes, values, options, { signal, onProgre
     throw userError(core.toFriendlyError(error).message);
   }
   report(onProgress, 100, "Hoàn tất");
-  return { bytes, pageCount: numPages, flattenedFields };
+  return { bytes, pageCount: numPages, flattenedFields, infoRemoved, stripped };
 }
 
 async function generateMeta(mode) {
@@ -3387,22 +3469,48 @@ async function generateMeta(mode) {
   nameInput.value = base;
   const bytes = mt.bytes;
   const flatten = mode === "flatten";
+  const clean = mode === "clean";
+  const stripActive = Boolean($("#meta-strip-active") && $("#meta-strip-active").checked);
+  const signed = metaSignatureSuspected();
+  const sigNote = signed
+    ? " · có dấu hiệu chữ ký số — bản sao có thể làm mất hiệu lực"
+    : "";
+  const cleanBase = clean
+    ? `${core.sanitizeBaseName(ctx.removeExtension((mt.file && mt.file.name) || "tai-lieu"), "tai-lieu")}-sach-metadata`
+    : base;
 
   await ctx.runJob("meta", async ({ signal, onProgress }) => {
-    const output = await writeMetadataPdf(bytes, values, { flatten }, { signal, onProgress });
+    const output = await writeMetadataPdf(
+      bytes,
+      values,
+      { flatten, clean, stripActive },
+      { signal, onProgress }
+    );
     const blob = new Blob([output.bytes], { type: PDF_MIME });
     const parts = [];
-    if (flatten) parts.push(`đã làm phẳng ${output.flattenedFields} ô biểu mẫu`);
-    parts.push("metadata đã cập nhật");
+    if (clean) {
+      parts.push(`đã xóa ${output.infoRemoved} trường Info + XMP`);
+    } else {
+      if (flatten) parts.push(`đã làm phẳng ${output.flattenedFields} ô biểu mẫu`);
+      parts.push("metadata đã cập nhật");
+    }
+    if (output.stripped) {
+      const s = output.stripped;
+      const n = s.openAction + s.aa + s.javascript + s.embeddedFiles;
+      if (n > 0) parts.push(`đã gỡ ${n} thành phần tự động`);
+    }
     parts.push(`${output.pageCount} trang`);
     parts.push(ctx.formatBytes(blob.size));
+    parts.push(sigNote);
     return {
       blob,
-      filename: `${base}.pdf`,
+      filename: `${cleanBase}.pdf`,
       meta: parts.join(" · "),
-      toast: flatten
-        ? "Đã làm phẳng biểu mẫu và xuất PDF!"
-        : "Đã lưu metadata vào PDF!",
+      toast: clean
+        ? `Đã xuất bản sao sạch metadata!${sigNote ? " Kiểm tra lại chữ ký số trên bản gốc." : ""}`
+        : flatten
+          ? "Đã làm phẳng biểu mẫu và xuất PDF!"
+          : "Đã lưu metadata vào PDF!",
     };
   });
 }
@@ -3461,6 +3569,18 @@ async function handleMetaFile(file) {
       creator: readMetaValueSafe(() => doc.getCreator()),
       producer: readMetaValueSafe(() => doc.getProducer()),
     };
+    const scan = security.scanPdfBytes(bytes);
+    const sigStruct = security.signatureStructure(doc, lib);
+    let hasXmp = false;
+    let created = null;
+    let modified = null;
+    try {
+      hasXmp = security.hasXmpMetadata(doc, lib);
+      created = doc.getCreationDate();
+      modified = doc.getModificationDate();
+    } catch (error) {
+      // Metadata mở rộng là tùy chọn; lỗi thì để trống.
+    }
     let fields = [];
     let formError = "";
     try {
@@ -3485,6 +3605,10 @@ async function handleMetaFile(file) {
     mt.meta = meta;
     mt.fields = fields;
     mt.formError = formError;
+    mt.scan = scan;
+    mt.sigStruct = sigStruct;
+    mt.hasXmp = hasXmp;
+    mt.dates = { created, modified };
 
     resetMetaControls();
     const nameInput = $("#meta-name");
@@ -3540,7 +3664,7 @@ function initMeta() {
 
   $$('[data-action="generate"][data-tool="meta"]').forEach((button) => {
     button.addEventListener("click", () => {
-      generateMeta(button.dataset.mode === "flatten" ? "flatten" : "save");
+      generateMeta(button.dataset.mode || "save");
     });
   });
 
@@ -3775,7 +3899,12 @@ function prepareBatchConfig(tool) {
     return { quality, scale, grayscale };
   }
   if (tool === "meta") {
-    return { values: readMetadataValues(), flatten: false };
+    const stripBox = $("#meta-strip-active");
+    return {
+      values: readMetadataValues(),
+      flatten: false,
+      stripActive: Boolean(stripBox && stripBox.checked),
+    };
   }
   const options = readWatermarkOptions();
   if (
@@ -3808,7 +3937,12 @@ async function processBatchItem(tool, sourceBytes, shared, signature, { signal }
     return { bytes: output.bytes };
   }
   if (tool === "meta") {
-    const output = await writeMetadataPdf(sourceBytes, shared.values, { flatten: shared.flatten }, { signal });
+    const output = await writeMetadataPdf(
+      sourceBytes,
+      shared.values,
+      { flatten: shared.flatten, stripActive: shared.stripActive },
+      { signal }
+    );
     return { bytes: output.bytes };
   }
   const output = await watermarkPdf(

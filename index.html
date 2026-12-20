@@ -1558,9 +1558,33 @@
                     <div><dt>Số trang</dt><dd data-role="meta-pages">—</dd></div>
                     <div><dt>Creator</dt><dd data-role="meta-creator">—</dd></div>
                     <div><dt>Producer</dt><dd data-role="meta-producer">—</dd></div>
+                    <div><dt>Ngày tạo</dt><dd data-role="meta-current-created">—</dd></div>
+                    <div><dt>Ngày sửa</dt><dd data-role="meta-current-modified">—</dd></div>
+                    <div><dt>XMP Metadata</dt><dd data-role="meta-current-xmp">—</dd></div>
+                    <div><dt>Chữ ký số</dt><dd data-role="meta-current-sig">—</dd></div>
                     <div><dt>Ô biểu mẫu AcroForm</dt><dd data-role="meta-fields-count">—</dd></div>
                   </dl>
                   <ul class="field-name-list" data-role="meta-field-list" aria-label="Tên các ô biểu mẫu" hidden></ul>
+                </div>
+
+                <div class="ram-note ram-note-warn" data-role="meta-sig-banner" role="note" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+                  <div>
+                    <p><strong>Tệp có dấu hiệu chứa chữ ký số.</strong> Việc chỉnh sửa, ghép, xoay hoặc xuất bản sao mới có thể làm mất hiệu lực chữ ký — nên kiểm tra lại hoặc giữ bản gốc. Đây chỉ là chỉ báo phát hiện nhanh, không thay thế xác minh mật mã.</p>
+                  </div>
+                </div>
+
+                <div class="card preview-card meta-security-card">
+                  <div class="card-heading">
+                    <h2>Thành phần tự động &amp; tệp đính kèm</h2>
+                    <p data-role="meta-security-note">Quét cấu trúc file (ngoài vùng dữ liệu ảnh/nén) và hiển thị bằng textContent — không thực thi JavaScript nhúng.</p>
+                  </div>
+                  <p class="summary-line" data-role="meta-security-summary">Chưa quét.</p>
+                  <ul class="field-name-list" data-role="meta-security-list" aria-label="Thành phần tự động phát hiện" hidden></ul>
+                  <label class="check-row">
+                    <input id="meta-strip-active" type="checkbox">
+                    <span><strong>Loại bỏ JS/OpenAction khi xuất bản sao</strong><small>Gỡ /OpenAction, /AA, /Names → JavaScript &amp; EmbeddedFiles bằng pdf-lib (ghi lại xref an toàn) khi bấm Lưu/Xóa metadata &amp; xuất</small></span>
+                  </label>
                 </div>
 
                 <div class="card preview-card meta-form-card">
@@ -1615,6 +1639,10 @@
                   <button class="btn btn-primary btn-lg btn-block" type="button" data-action="generate" data-tool="meta" data-mode="save" disabled>
                     <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
                     <span>Lưu metadata &amp; tải PDF</span>
+                  </button>
+                  <button class="btn btn-secondary btn-lg btn-block" type="button" data-action="generate" data-tool="meta" data-mode="clean" disabled>
+                    <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                    <span>Xóa metadata &amp; xuất bản sao (-sach-metadata.pdf)</span>
                   </button>
                   <p class="panel-error" data-error="meta" role="alert" hidden></p>
                   <div class="progress" data-progress="meta" hidden>
