@@ -56,6 +56,25 @@ const extra = {
     numPages: 0,
     text: "",
   },
+  blank: {
+    file: null,
+    bytes: null,
+    handle: null,
+    token: 0,
+    numPages: 0,
+    scanned: false,
+    scanning: false,
+    scanController: null,
+    suspects: [],
+    removePages: new Set(),
+    _thresholdTimer: 0,
+  },
+  resize: {
+    file: null,
+    bytes: null,
+    token: 0,
+    numPages: 0,
+  },
   compare: {
     fileA: null,
     bytesA: null,
@@ -1945,6 +1964,669 @@ function initCompare() {
   updateCompareUi();
 }
 
+/* ============================ 6. BLANK PAGE FILTER ============================ */
+
+const BLANK_SCAN_MAX_WIDTH = 200;
+const BLANK_SCAN_MAX_HEIGHT = 260;
+const BLANK_EDGE_SKIP = 0.02;
+const BLANK_DEFAULT_THRESHOLD = 0.3;
+
+function blankThreshold() {
+  const value = numOf("#blank-threshold", BLANK_DEFAULT_THRESHOLD);
+  return clamp(value, 0.1, 2) / 100;
+}
+
+function blankSuspects() {
+  const st = extra.blank;
+  return st.suspects.filter((item) => item && item.page >= 1 && item.page <= st.numPages);
+}
+
+function blankRemoveSet() {
+  const st = extra.blank;
+  const set = new Set();
+  st.removePages.forEach((page) => {
+    if (page >= 1 && page <= st.numPages) set.add(page);
+  });
+  return set;
+}
+
+function updateBlankUi() {
+  const st = extra.blank;
+  const threshold = scope("blank", '[data-role="blank-threshold-value"]');
+  if (threshold) {
+    setText(threshold, `${(blankThreshold() * 100).toFixed(1).replace(/\.?0+$/, "")}%`);
+  }
+  const wrap = scope("blank", '[data-role="blank-results"]');
+  const summary = scope("blank", '[data-role="blank-summary"]');
+  const list = scope("blank", '[data-role="blank-list"]');
+  const generateButton = scope("blank", '[data-action="generate"][data-tool="blank"]');
+  const hasDoc = Boolean(st.bytes);
+  const ready = hasDoc && st.scanned && !st.scanning;
+  if (generateButton) generateButton.disabled = !ready;
+  if (wrap) wrap.hidden = !(hasDoc && st.scanned);
+  if (!hasDoc || !st.scanned) return;
+
+  const removeCount = blankRemoveSet().size;
+  const total = st.numPages;
+  if (summary) {
+    const suspects = blankSuspects();
+    summary.textContent = suspects.length
+      ? `${suspects.length}/${total} trang nghi trắng (mực ≤ ${(
+          blankThreshold() * 100
+        ).toFixed(1)}%). Đang chọn bỏ ${removeCount} trang — hãy kiểm tra thumbnail trước khi xuất.`
+      : `Không phát hiện trang trắng nào trong ${total} trang (ngưỡng mực ≤ ${(
+          blankThreshold() * 100
+        ).toFixed(1)}%).`;
+  }
+  if (!list) return;
+  list.replaceChildren();
+  blankSuspects().forEach((item) => {
+    const row = ctx.createEl("label", "blank-item");
+    const thumb = document.createElement("img");
+    thumb.className = "blank-thumb";
+    thumb.alt = `Trang ${item.page}`;
+    thumb.src = item.thumb || "";
+    const info = ctx.createEl("span", "blank-item-info");
+    info.append(
+      ctx.createEl("strong", "blank-item-page", `Trang ${item.page}`),
+      ctx.createEl("span", "blank-item-meta", `mực ${(item.ratio * 100).toFixed(2)}%`)
+    );
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.blankPage = String(item.page);
+    box.checked = st.removePages.has(item.page);
+    box.setAttribute("aria-label", `Bỏ trang ${item.page}`);
+    const chip = ctx.createEl("span", "blank-item-action", "Bỏ trang này");
+    row.append(thumb, info, box, chip);
+    list.appendChild(row);
+  });
+}
+
+async function scanBlankDocument(st, { onProgress, signal } = {}) {
+  const doc = st.handle && st.handle.doc;
+  if (!doc) throw userError("Chưa có tài liệu PDF để quét.");
+  const threshold = blankThreshold();
+  const suspects = [];
+  const total = st.numPages;
+  for (let page = 1; page <= total; page += 1) {
+    checkAbort(signal);
+    report(onProgress, 4 + (page / total) * 90, `Đang quét trang ${page}/${total}…`);
+    const canvas = await core.renderPdfPageToCanvas(doc, page, {
+      maxWidth: BLANK_SCAN_MAX_WIDTH,
+      maxHeight: BLANK_SCAN_MAX_HEIGHT,
+    });
+    let thumb = "";
+    let ratio = 0;
+    try {
+      ratio = core.computeCanvasInkRatio(canvas, {
+        edgeSkip: BLANK_EDGE_SKIP,
+        darkness: 245,
+      }).ratio;
+      if (ratio <= threshold) {
+        try {
+          thumb = canvas.toDataURL("image/png");
+        } catch (error) {
+          thumb = "";
+        }
+      }
+    } finally {
+      freeCanvas(canvas);
+    }
+    if (ratio <= threshold) suspects.push({ page, ratio, thumb });
+    await yieldToMain();
+  }
+  return suspects;
+}
+
+async function runBlankScan() {
+  const st = extra.blank;
+  if (!st.bytes || st.scanning) return;
+  const token = st.token;
+  st.scanning = true;
+  st.scanController = new AbortController();
+  st.scanned = false;
+  st.suspects = [];
+  updateBlankUi();
+  ctx.clearError("blank");
+  ctx.hideProgress("blank");
+  ctx.showProgress("blank", { percent: 0, label: "Đang chuẩn bị quét trang trắng…" });
+  try {
+    const suspects = await scanBlankDocument(st, {
+      signal: st.scanController.signal,
+      onProgress: (update) => ctx.showProgress("blank", update || {}),
+    });
+    if (token !== st.token) return;
+    st.suspects = suspects;
+    st.removePages = new Set(suspects.map((item) => item.page));
+    st.scanned = true;
+    ctx.showProgress("blank", { percent: 100, label: "Quét xong." });
+    window.setTimeout(() => ctx.hideProgress("blank"), 600);
+  } catch (error) {
+    if (token !== st.token) return;
+    if (!(error && error.name === "AbortError")) {
+      const friendly = core.toFriendlyError(error).message;
+      ctx.setError("blank", friendly);
+      ctx.showToast(friendly, "error");
+    }
+    ctx.hideProgress("blank");
+  } finally {
+    if (token === st.token) {
+      st.scanning = false;
+      st.scanController = null;
+      updateBlankUi();
+    }
+  }
+}
+
+async function handleBlankFile(file) {
+  if (!file) return;
+  ctx.clearError("blank");
+  ctx.clearError("blank-load");
+  const message = pdfValidationMessage(file);
+  if (message) {
+    showLoadError("blank", message);
+    return;
+  }
+  if (!(await passesPdfHeader(file))) {
+    showLoadError("blank", "File đã chọn không đúng định dạng PDF.");
+    return;
+  }
+  const st = extra.blank;
+  const token = st.token + 1;
+  st.token = token;
+  if (st.scanController) {
+    try {
+      st.scanController.abort();
+    } catch (error) {
+      // Ignore abort races.
+    }
+  }
+  st.scanning = false;
+  st.scanController = null;
+  st.scanned = false;
+  st.suspects = [];
+  st.removePages = new Set();
+  ctx.clearResult("blank");
+  ctx.hideProgress("blank");
+  disposeBlankPdf();
+  setLoadingView("blank", `Đang đọc “${file.name}”…`);
+  updateBlankUi();
+
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (token !== st.token) return;
+    const handle = await core.loadPdfDocument(bytes);
+    if (token !== st.token) {
+      await core.destroyPdfDocument(handle);
+      return;
+    }
+    if (!handle.doc.numPages) {
+      await core.destroyPdfDocument(handle);
+      throw userError("PDF không có trang nào.");
+    }
+    st.file = file;
+    st.bytes = bytes;
+    st.handle = handle;
+    st.numPages = handle.doc.numPages;
+    const nameInput = $("#blank-name");
+    if (nameInput) nameInput.value = baseFromName(file.name, "loc-trang-trang");
+    setDocBar("blank", file, st.numPages);
+    setWorkspaceView("blank");
+    updateBlankUi();
+    ctx.refreshGenerateButtons();
+    await runBlankScan();
+  } catch (error) {
+    if (token !== st.token) return;
+    disposeBlankPdf();
+    restoreDropzoneView("blank");
+    const friendly = core.toFriendlyError(error).message;
+    showLoadError("blank", friendly);
+    updateBlankUi();
+    ctx.refreshGenerateButtons();
+  }
+}
+
+function disposeBlankPdf() {
+  const st = extra.blank;
+  const handle = st.handle;
+  st.handle = null;
+  st.file = null;
+  st.bytes = null;
+  st.numPages = 0;
+  st.scanned = false;
+  st.scanning = false;
+  st.scanController = null;
+  st.suspects = [];
+  st.removePages = new Set();
+  if (handle) {
+    core.destroyPdfDocument(handle).catch(() => {});
+  }
+}
+
+function resetBlankControls() {
+  const threshold = $("#blank-threshold");
+  if (threshold) threshold.value = String(BLANK_DEFAULT_THRESHOLD);
+}
+
+async function buildFilteredPdf(sourceBytes, removePages, { onProgress, signal } = {}) {
+  const lib = getPdfLib();
+  report(onProgress, 5, "Đang đọc PDF…");
+  let doc;
+  try {
+    doc = await lib.PDFDocument.load(toUint8(sourceBytes));
+  } catch (error) {
+    throw userError(core.toFriendlyError(error).message);
+  }
+  const numPages = doc.getPageCount();
+  if (!numPages) throw userError("PDF không có trang nào.");
+  const keep = [];
+  for (let index = 0; index < numPages; index += 1) {
+    if (!removePages.has(index + 1)) keep.push(index);
+  }
+  if (!keep.length) throw userError("Không thể xuất file vì toàn bộ trang đều bị chọn bỏ.");
+  const out = await lib.PDFDocument.create();
+  applyCreatorMetadata(out);
+  report(onProgress, 10, `Đang giữ ${keep.length}/${numPages} trang…`);
+  const copied = await out.copyPages(doc, keep);
+  copied.forEach((page) => out.addPage(page));
+  checkAbort(signal);
+  report(onProgress, 94, "Đang tạo file PDF…");
+  const bytes = await out.save();
+  report(onProgress, 100, "Hoàn tất");
+  return { bytes, pageCount: keep.length, removed: numPages - keep.length };
+}
+
+async function generateBlank() {
+  if (!ctx.ensureIdle()) return;
+  const st = extra.blank;
+  if (!st.bytes) {
+    ctx.showToast("Hãy chọn một file PDF để quét trang trắng.", "info");
+    return;
+  }
+  if (st.scanning) {
+    ctx.showToast("Đang quét trang, vui lòng đợi.", "info");
+    return;
+  }
+  if (!st.scanned) {
+    ctx.showToast("Hãy quét trang trắng trước khi xuất.", "info");
+    return;
+  }
+  const removePages = blankRemoveSet();
+  if (!removePages.size) {
+    ctx.setError("blank", "Hãy đánh dấu ít nhất một trang nghi trắng để bỏ, hoặc tải file gốc nếu không cần lọc.");
+    ctx.showToast("Chưa chọn trang nào để bỏ.", "error");
+    return;
+  }
+  if (removePages.size >= st.numPages) {
+    ctx.setError("blank", "Không thể bỏ toàn bộ trang — PDF phải còn ít nhất 1 trang.");
+    ctx.showToast("Không thể xuất file rỗng (0 trang).", "error");
+    return;
+  }
+  ctx.clearError("blank");
+  const nameInput = $("#blank-name");
+  const base = core.sanitizeBaseName(nameInput.value, "tai-lieu-loc-trang");
+  nameInput.value = base;
+  const bytes = st.bytes;
+  const pages = new Set(removePages);
+
+  await ctx.runJob("blank", async ({ signal, onProgress }) => {
+    const output = await buildFilteredPdf(bytes, pages, { signal, onProgress });
+    const blob = new Blob([output.bytes], { type: PDF_MIME });
+    return {
+      blob,
+      filename: `${base}.pdf`,
+      meta: `${output.pageCount} trang (bỏ ${output.removed} trang nghi trắng) · ${ctx.formatBytes(blob.size)}${security.signatureSuffix(bytes)}`,
+      toast: `Đã lọc ${output.removed} trang nghi trắng! File còn ${output.pageCount} trang.`,
+    };
+  });
+}
+
+function initBlank() {
+  const input = $("#blank-input");
+  ctx.bindDropzone("blank", input, (files) => handleBlankFile(files[0]));
+  const replace = scope("blank", '[data-action="blank-replace"]');
+  if (replace) {
+    replace.addEventListener("click", () => {
+      if (ctx.ensureIdle()) input.click();
+    });
+  }
+  const scanButton = scope("blank", '[data-action="blank-scan"]');
+  if (scanButton) scanButton.addEventListener("click", runBlankScan);
+  const threshold = $("#blank-threshold");
+  if (threshold) {
+    threshold.addEventListener("input", () => {
+      updateBlankUi();
+      const st = extra.blank;
+      if (st.scanned && !st.scanning) {
+        // Ngưỡng đổi -> quét lại nhẹ nhàng khi người dùng thả tay.
+        window.clearTimeout(st._thresholdTimer);
+        st._thresholdTimer = window.setTimeout(() => runBlankScan(), 400);
+      }
+    });
+  }
+  const results = scope("blank", '[data-role="blank-results"]');
+  if (results) {
+    results.addEventListener("change", (event) => {
+      const target = event.target;
+      if (target && target.dataset && target.dataset.blankPage !== undefined) {
+        const page = Number(target.dataset.blankPage);
+        if (target.checked) extra.blank.removePages.add(page);
+        else extra.blank.removePages.delete(page);
+        updateBlankUi();
+      }
+    });
+  }
+  const generateButton = scope("blank", '[data-action="generate"][data-tool="blank"]');
+  if (generateButton) generateButton.addEventListener("click", generateBlank);
+  resetBlankControls();
+  updateBlankUi();
+}
+
+/* ========================= 7. PAGE SIZE NORMALIZER ========================= */
+
+const RESIZE_PRESETS = {
+  a4: [595.28, 841.89],
+  a3: [841.89, 1190.55],
+  letter: [612, 792],
+};
+const RESIZE_MARGIN_OPTIONS = [0, 12, 24];
+
+function pdfNumberValue(object) {
+  try {
+    if (!object) return NaN;
+    if (typeof object.asNumber === "function") return object.asNumber();
+    if (typeof object.numberValue === "number") return object.numberValue;
+    return Number(object.toString());
+  } catch (error) {
+    return NaN;
+  }
+}
+
+function pdfBoxEntry(page, doc, lib, name) {
+  try {
+    const node = page.node;
+    if (!node || typeof node.get !== "function") return null;
+    const raw = node.get(lib.PDFName.of(name));
+    const arr = raw ? doc.context.lookup(raw) : null;
+    if (!(arr instanceof lib.PDFArray) || arr.size() < 4) return null;
+    const nums = [0, 1, 2, 3].map((i) => pdfNumberValue(arr.get(i)));
+    return nums.every((n) => Number.isFinite(n)) ? nums : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function pdfPageRotation(page, doc, lib) {
+  try {
+    const raw = page.node.get(lib.PDFName.of("Rotate"));
+    const value = raw ? doc.context.lookup(raw) : null;
+    const deg = Math.round(pdfNumberValue(value)) || 0;
+    return ((deg % 360) + 360) % 360;
+  } catch (error) {
+    return 0;
+  }
+}
+
+// Hộp hiển thị của trang: CropBox (fallback MediaBox) + /Rotate, trả về
+// kích thước hiệu dụng và hình chữ nhật CropBox trong hệ tọa độ MediaBox.
+function effectivePageBox(page, doc, lib) {
+  const media = pdfBoxEntry(page, doc, lib, "MediaBox") || [0, 0, 612, 792];
+  const crop = pdfBoxEntry(page, doc, lib, "CropBox") || media;
+  const rot = pdfPageRotation(page, doc, lib);
+  const mbW = Math.abs(media[2] - media[0]);
+  const mbH = Math.abs(media[3] - media[1]);
+  const cropW = Math.abs(crop[2] - crop[0]);
+  const cropH = Math.abs(crop[3] - crop[1]);
+  const swapped = rot === 90 || rot === 270;
+  return {
+    media,
+    crop,
+    rot,
+    mbW,
+    mbH,
+    cropW,
+    cropH,
+    effW: swapped ? cropH : cropW,
+    effH: swapped ? cropW : cropH,
+  };
+}
+
+function resizeTargetSize(sizeKey, orient, effW, effH) {
+  const base = RESIZE_PRESETS[sizeKey] || RESIZE_PRESETS.a4;
+  const long = Math.max(base[0], base[1]);
+  const short = Math.min(base[0], base[1]);
+  if (orient === "portrait") return [short, long];
+  if (orient === "landscape") return [long, short];
+  return effW > effH ? [long, short] : [short, long];
+}
+
+// Vẽ trang nguồn (đã embed) vào trang đích sao cho CropBox hiển thị
+// (đã tính /Rotate) fit trong khung target trừ lề, giữ nguyên tỉ lệ.
+function drawResizedPage(page, embedded, info, target, margin) {
+  const lib = getPdfLib();
+  const [tW, tH] = target;
+  const { effW, effH, rot, media, crop } = info;
+  const availW = Math.max(1, tW - margin * 2);
+  const availH = Math.max(1, tH - margin * 2);
+  const scale = Math.min(availW / Math.max(1, effW), availH / Math.max(1, effH));
+  const drawW = effW * scale;
+  const drawH = effH * scale;
+  const px = margin + (availW - drawW) / 2;
+  const py = margin + (availH - drawH) / 2;
+
+  if (!rot) {
+    // Không xoay: CropBox (tọa độ MediaBox) đặt đúng vào khung đích,
+    // giữ tỉ lệ đồng nhất — MediaBox có thể lệch gốc so với (0,0).
+    const x = px - (crop[0] - media[0]) * scale;
+    const y = py - (crop[1] - media[1]) * scale;
+    page.drawPage(embedded, { x, y, xScale: scale, yScale: scale });
+    return;
+  }
+
+  // Có /Rotate: xoay ảnh nhúng theo -rot quanh gốc rồi tịnh tiến sao cho
+  // bbox của CropBox sau xoay trùng khung đích (px, py, drawW, drawH).
+  const theta = lib.degrees(-rot);
+  const rad = (-rot * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const mbLeft = media[0];
+  const mbBottom = media[1];
+  const local = [
+    [crop[0] - mbLeft, crop[1] - mbBottom],
+    [crop[2] - mbLeft, crop[1] - mbBottom],
+    [crop[2] - mbLeft, crop[3] - mbBottom],
+    [crop[0] - mbLeft, crop[3] - mbBottom],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  local.forEach(([lx, ly]) => {
+    const rx = scale * (lx * cos - ly * sin);
+    const ry = scale * (lx * sin + ly * cos);
+    minX = Math.min(minX, rx);
+    minY = Math.min(minY, ry);
+  });
+  page.drawPage(embedded, {
+    x: px - minX,
+    y: py - minY,
+    xScale: scale,
+    yScale: scale,
+    rotate: theta,
+  });
+}
+
+async function normalizePdfPages(sourceBytes, options, { onProgress, signal } = {}) {
+  const lib = getPdfLib();
+  report(onProgress, 5, "Đang đọc PDF…");
+  let doc;
+  try {
+    doc = await lib.PDFDocument.load(toUint8(sourceBytes));
+  } catch (error) {
+    throw userError(core.toFriendlyError(error).message);
+  }
+  const numPages = doc.getPageCount();
+  if (!numPages) throw userError("PDF không có trang nào.");
+  const out = await lib.PDFDocument.create();
+  applyCreatorMetadata(out);
+  const margin = RESIZE_MARGIN_OPTIONS.includes(Number(options.margin))
+    ? Number(options.margin)
+    : 0;
+
+  for (let index = 0; index < numPages; index += 1) {
+    checkAbort(signal);
+    const pageNumber = index + 1;
+    report(onProgress, 6 + (index / numPages) * 86, `Đang chuẩn hóa trang ${pageNumber}/${numPages}…`);
+    const srcPage = doc.getPage(index);
+    const info = effectivePageBox(srcPage, doc, lib);
+    const [tW, tH] = resizeTargetSize(options.size, options.orient, info.effW, info.effH);
+    const targetPage = out.addPage([tW, tH]);
+    // Trang không có /Contents (trang trắng thuần) không embed được — để trống.
+    const hasContents = Boolean(
+      srcPage.node && typeof srcPage.node.get === "function" && srcPage.node.get(lib.PDFName.of("Contents"))
+    );
+    if (hasContents) {
+      const embedded = await out.embedPage(srcPage);
+      drawResizedPage(targetPage, embedded, info, [tW, tH], margin);
+    }
+    if (index % 6 === 0) await yieldToMain();
+  }
+
+  report(onProgress, 95, "Đang tạo file PDF…");
+  const bytes = await out.save();
+  report(onProgress, 100, "Hoàn tất");
+  return { bytes, pageCount: numPages };
+}
+
+async function handleResizeFile(file) {
+  if (!file) return;
+  ctx.clearError("resize");
+  ctx.clearError("resize-load");
+  const message = pdfValidationMessage(file);
+  if (message) {
+    showLoadError("resize", message);
+    return;
+  }
+  if (!(await passesPdfHeader(file))) {
+    showLoadError("resize", "File đã chọn không đúng định dạng PDF.");
+    return;
+  }
+  const st = extra.resize;
+  const token = st.token + 1;
+  st.token = token;
+  ctx.clearResult("resize");
+  ctx.hideProgress("resize");
+  setLoadingView("resize", `Đang đọc “${file.name}”…`);
+  updateResizeUi();
+
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (token !== st.token) return;
+    st.file = file;
+    st.bytes = bytes;
+    st.numPages = 0;
+    const lib = getPdfLib();
+    const doc = await lib.PDFDocument.load(bytes);
+    st.numPages = doc.getPageCount();
+    const nameInput = $("#resize-name");
+    if (nameInput) nameInput.value = baseFromName(file.name, "chuan-kho");
+    setDocBar("resize", file, st.numPages);
+    setWorkspaceView("resize");
+    updateResizeUi();
+    ctx.refreshGenerateButtons();
+  } catch (error) {
+    if (token !== st.token) return;
+    st.file = null;
+    st.bytes = null;
+    st.numPages = 0;
+    restoreDropzoneView("resize");
+    const friendly = core.toFriendlyError(error).message;
+    showLoadError("resize", friendly);
+    updateResizeUi();
+    ctx.refreshGenerateButtons();
+  }
+}
+
+function updateResizeUi() {
+  const st = extra.resize;
+  const generateButton = scope("resize", '[data-action="generate"][data-tool="resize"]');
+  if (generateButton) generateButton.disabled = !st.bytes;
+  const summary = scope("resize", '[data-role="resize-summary"]');
+  if (summary) {
+    if (st.bytes) {
+      const sizeLabel = { a4: "A4", a3: "A3", letter: "Letter" }[valOf("#resize-size")] || "A4";
+      const orientLabel = { keep: "giữ hướng gốc", portrait: "ép dọc", landscape: "ép ngang" }[
+        getRadio("resize-orient") || "keep"
+      ];
+      const margin = numOf("#resize-margin", 0);
+      summary.textContent = `${st.numPages} trang · chuẩn hóa về ${sizeLabel} (${orientLabel}), lề ${margin} pt.`;
+    } else {
+      summary.textContent = "Chưa có PDF nào được chọn.";
+    }
+  }
+}
+
+function resetResizeControls() {
+  const size = $("#resize-size");
+  if (size) size.value = "a4";
+  const keep = document.querySelector('input[name="resize-orient"][value="keep"]');
+  if (keep) keep.checked = true;
+  const margin = $("#resize-margin");
+  if (margin) margin.value = "0";
+  const nameInput = $("#resize-name");
+  if (nameInput) nameInput.value = "tai-lieu-chuan-kho";
+}
+
+async function generateResize() {
+  if (!ctx.ensureIdle()) return;
+  const st = extra.resize;
+  if (!st.bytes) {
+    ctx.showToast("Hãy chọn một file PDF để chuẩn hóa khổ.", "info");
+    return;
+  }
+  ctx.clearError("resize");
+  const nameInput = $("#resize-name");
+  const base = core.sanitizeBaseName(nameInput.value, "tai-lieu-chuan-kho");
+  nameInput.value = base;
+  const bytes = st.bytes;
+  const options = {
+    size: valOf("#resize-size") || "a4",
+    orient: getRadio("resize-orient") || "keep",
+    margin: numOf("#resize-margin", 0),
+  };
+
+  await ctx.runJob("resize", async ({ signal, onProgress }) => {
+    const output = await normalizePdfPages(bytes, options, { signal, onProgress });
+    const blob = new Blob([output.bytes], { type: PDF_MIME });
+    const sizeLabel = { a4: "A4", a3: "A3", letter: "Letter" }[options.size] || "A4";
+    return {
+      blob,
+      filename: `${base}.pdf`,
+      meta: `${output.pageCount} trang · khổ ${sizeLabel} · ${ctx.formatBytes(blob.size)}${security.signatureSuffix(bytes)}`,
+      toast: `Đã chuẩn hóa ${output.pageCount} trang về khổ ${sizeLabel}!`,
+    };
+  });
+}
+
+function initResize() {
+  const input = $("#resize-input");
+  ctx.bindDropzone("resize", input, (files) => handleResizeFile(files[0]));
+  const replace = scope("resize", '[data-action="resize-replace"]');
+  if (replace) {
+    replace.addEventListener("click", () => {
+      if (ctx.ensureIdle()) input.click();
+    });
+  }
+  const settings = $("#resize-settings");
+  if (settings) {
+    const onChange = () => updateResizeUi();
+    settings.addEventListener("input", onChange);
+    settings.addEventListener("change", onChange);
+  }
+  const generateButton = scope("resize", '[data-action="generate"][data-tool="resize"]');
+  if (generateButton) generateButton.addEventListener("click", generateResize);
+  resetResizeControls();
+  updateResizeUi();
+}
+
 /* ------------------------------- Exports ------------------------------- */
 
 export function canGenerate(tool) {
@@ -1961,6 +2643,10 @@ export function canGenerate(tool) {
       return Boolean(extra.nup.bytes);
     case "extract":
       return Boolean(extra.extract.bytes);
+    case "blank":
+      return Boolean(extra.blank.bytes) && extra.blank.scanned && !extra.blank.scanning;
+    case "resize":
+      return Boolean(extra.resize.bytes);
     default:
       return false;
   }
@@ -2030,6 +2716,31 @@ export function resetAll() {
     if (canvas) freeCanvas(canvas);
   });
   updateCompareUi();
+
+  const blank = extra.blank;
+  blank.token += 1;
+  if (blank.scanController) {
+    try {
+      blank.scanController.abort();
+    } catch (error) {
+      // Ignore abort races.
+    }
+  }
+  disposeBlankPdf();
+  resetBlankControls();
+  restoreDropzoneView("blank");
+  ctx.clearError("blank-load");
+  updateBlankUi();
+
+  const resize = extra.resize;
+  resize.token += 1;
+  resize.file = null;
+  resize.bytes = null;
+  resize.numPages = 0;
+  resetResizeControls();
+  restoreDropzoneView("resize");
+  ctx.clearError("resize-load");
+  updateResizeUi();
 }
 
 export function init(api) {
@@ -2039,6 +2750,8 @@ export function init(api) {
   initNup();
   initExtract();
   initCompare();
+  initBlank();
+  initResize();
 }
 
 // Nạp một file PDF (tạo từ RAM) vào công cụ đích, dọn state cũ trước khi nạp.
@@ -2066,6 +2779,12 @@ export async function loadResultFile(tool, file) {
       return true;
     case "extract":
       await handleExtractFile(file);
+      return true;
+    case "blank":
+      await handleBlankFile(file);
+      return true;
+    case "resize":
+      await handleResizeFile(file);
       return true;
     default:
       return false;

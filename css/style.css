@@ -3339,3 +3339,61 @@ html[data-theme="dark"] .tab-icon.is-sticker {
 .audit-table td {
   overflow-wrap: anywhere;
 }
+
+/* ---------- Blank page filter ---------- */
+.blank-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.blank-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.blank-item:hover {
+  border-color: var(--accent, #3b82f6);
+}
+
+.blank-thumb {
+  width: 44px;
+  height: 58px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  flex: none;
+}
+
+.blank-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.blank-item-page {
+  font-size: 0.85rem;
+}
+
+.blank-item-meta {
+  font-size: 0.72rem;
+  color: var(--text-dim, #64748b);
+}
+
+.blank-item-action {
+  font-size: 0.72rem;
+  color: var(--text-dim, #64748b);
+  white-space: nowrap;
+}

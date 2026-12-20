@@ -205,7 +205,7 @@
 
     <section class="intro" aria-labelledby="page-title">
       <div class="intro-copy">
-        <p class="kicker">15 công cụ offline</p>
+        <p class="kicker">17 công cụ offline</p>
         <h1 id="page-title">PDF gọn nhẹ, xử lý ngay trên máy bạn.</h1>
         <p class="intro-desc">Gộp, sắp xếp, tách, xoay trang, chuyển đổi PDF – ảnh, nén, đóng dấu, che thông tin, metadata, trộn xen kẽ, cắt lề, ghép N-up, trích xuất, so sánh và đặt/gỡ mật khẩu PDF. File được xử lý hoàn toàn trong trình duyệt, không tải lên máy chủ.</p>
       </div>
@@ -276,6 +276,14 @@
       <button class="tool-tab" id="tab-audit" type="button" role="tab" aria-selected="false" aria-controls="panel-audit" data-tool="audit" tabindex="-1">
         <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-audit"></use></svg></span>
         <span class="tab-text"><strong>Kiểm toán PDF</strong><small>Quét hàng loạt, xuất CSV/HTML</small></span>
+      </button>
+      <button class="tool-tab" id="tab-blank" type="button" role="tab" aria-selected="false" aria-controls="panel-blank" data-tool="blank" tabindex="-1">
+        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-blank"></use></svg></span>
+        <span class="tab-text"><strong>Lọc trang trắng</strong><small>Quét &amp; bỏ trang scan trống</small></span>
+      </button>
+      <button class="tool-tab" id="tab-resize" type="button" role="tab" aria-selected="false" aria-controls="panel-resize" data-tool="resize" tabindex="-1">
+        <span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+        <span class="tab-text"><strong>Chuẩn hóa khổ in</strong><small>A4 · A3 · Letter, giữ tỉ lệ</small></span>
       </button>
     </div>
 
@@ -1029,9 +1037,33 @@
                       <span><strong>Watermark chữ</strong><small>Hỗ trợ tiếng Việt có dấu đầy đủ</small></span>
                     </label>
                     <div class="feature-body" data-role="watermark-text-body">
-                      <div class="field">
-                        <label class="field-label" for="watermark-text">Nội dung watermark</label>
-                        <input id="watermark-text" type="text" value="BẢN NHÁP" maxlength="80" autocomplete="off" spellcheck="false">
+                      <div class="form-grid form-grid-2">
+                        <div class="field">
+                          <label class="field-label" for="watermark-text-preset">Mẫu nhanh</label>
+                          <select id="watermark-text-preset">
+                            <option value="BAN_NHAP" selected>BẢN NHÁP</option>
+                            <option value="NOI_BO">NỘI BỘ</option>
+                            <option value="BAO_MAT">BẢO MẬT</option>
+                            <option value="SAO_Y">SAO Y</option>
+                            <option value="">Tùy chỉnh…</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label class="field-label" for="watermark-text">Nội dung watermark</label>
+                          <input id="watermark-text" type="text" value="BẢN NHÁP" maxlength="60" autocomplete="off" spellcheck="false">
+                        </div>
+                        <div class="field">
+                          <label class="field-label" for="watermark-text-pages">Phạm vi trang</label>
+                          <select id="watermark-text-pages">
+                            <option value="all" selected>Tất cả trang</option>
+                            <option value="first">Chỉ trang đầu</option>
+                            <option value="custom">Trang tùy chọn…</option>
+                          </select>
+                        </div>
+                        <div class="field" id="watermark-text-custom-field" hidden>
+                          <label class="field-label" for="watermark-text-range">Khoảng trang</label>
+                          <input id="watermark-text-range" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="1, 3-5">
+                        </div>
                       </div>
                       <div class="form-grid form-grid-2">
                         <div class="field">
@@ -1131,9 +1163,10 @@
                     <div class="feature-body">
                       <fieldset class="option-group">
                         <legend class="field-label">Kiểu hiển thị</legend>
-                        <div class="segmented cols-2">
+                        <div class="segmented cols-3">
                           <label><input class="sr-only" type="radio" name="watermark-number-format" value="trang" checked><span class="segment"><strong>Trang 1/N</strong><small>Có chữ “Trang”</small></span></label>
                           <label><input class="sr-only" type="radio" name="watermark-number-format" value="plain"><span class="segment"><strong>1/N</strong><small>Gọn</small></span></label>
+                          <label><input class="sr-only" type="radio" name="watermark-number-format" value="only"><span class="segment"><strong>Chỉ số</strong><small>1, 2, 3…</small></span></label>
                         </div>
                       </fieldset>
                       <div class="form-grid form-grid-2">
@@ -1147,6 +1180,10 @@
                             <option value="top-left">Trên trái</option>
                             <option value="top-right">Trên phải</option>
                           </select>
+                        </div>
+                        <div class="field">
+                          <label class="field-label" for="watermark-number-margin">Lề số trang (pt)</label>
+                          <input id="watermark-number-margin" type="number" min="4" max="80" step="1" value="18">
                         </div>
                         <div class="field">
                           <div class="field-label-row">
@@ -2449,6 +2486,183 @@
             </div>
           </div>
           <div class="result-slot" data-result="audit" aria-live="polite" hidden></div>
+        </div>
+      </section>
+
+      <!-- 16. BLANK PAGE FILTER -->
+      <section class="tool-panel" id="panel-blank" role="tabpanel" aria-labelledby="tab-blank" data-panel="blank" tabindex="0" hidden>
+        <div class="stack">
+          <div id="blank-dropzone-wrap">
+            <button class="dropzone" type="button" data-dropzone="blank">
+              <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-blank"></use></svg></span>
+              <span class="dz-title">Chọn PDF cần lọc trang trắng</span>
+              <span class="dz-sub">hoặc kéo thả file PDF vào đây — công cụ render từng trang ở độ phân giải thấp để tìm trang gần như trống</span>
+              <span class="dz-hint" data-limit-hint="pdf"></span>
+            </button>
+            <input class="sr-only" id="blank-input" type="file" accept="application/pdf,.pdf">
+          </div>
+
+          <div class="loading-card card" id="blank-loading" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>Đang đọc PDF…</strong>
+              <p data-role="blank-loading-text">Chuẩn bị quét trang.</p>
+            </div>
+          </div>
+
+          <p class="panel-error" data-error="blank-load" role="alert" hidden></p>
+
+          <div id="blank-workspace" class="stack" hidden>
+            <div class="card doc-bar">
+              <div class="doc-identity">
+                <span class="file-badge file-badge-pdf" aria-hidden="true">PDF</span>
+                <div class="doc-copy">
+                  <strong data-role="doc-name"></strong>
+                  <span data-role="doc-detail"></span>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="blank-replace">
+                <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+                Đổi PDF khác
+              </button>
+            </div>
+
+            <div class="card settings-card" id="blank-settings">
+              <div class="card-heading">
+                <h2>Lọc trang trắng</h2>
+                <p>Quét tự động bỏ qua viền 2% mỗi cạnh (tránh bụi scan/mép giấy). Bạn tự rà thumbnail và tick chọn trang cần bỏ — không trang nào bị xóa tự động.</p>
+              </div>
+              <div class="form-grid form-grid-2">
+                <div class="field">
+                  <div class="field-label-row">
+                    <label class="field-label" for="blank-threshold">Ngưỡng mực coi là trắng (%)</label>
+                    <output class="range-value" data-role="blank-threshold-value" for="blank-threshold">0.3%</output>
+                  </div>
+                  <input class="range-input" id="blank-threshold" type="range" min="0.1" max="2" step="0.1" value="0.3">
+                  <p class="field-hint">Trang có tỉ lệ pixel không trắng ≤ ngưỡng sẽ bị đánh dấu nghi trắng. Tăng ngưỡng nếu sót trang gần trống.</p>
+                </div>
+                <div class="field">
+                  <label class="field-label">Cách dùng</label>
+                  <p class="field-hint">Chọn xong bấm “Quét lại” nếu đổi ngưỡng, rà danh sách trang nghi trắng rồi “Xử lý &amp; xuất PDF” để lưu bản đã bỏ các trang được tick.</p>
+                </div>
+              </div>
+              <div class="batch-actions">
+                <button class="btn btn-secondary btn-sm" type="button" data-action="blank-scan">
+                  <svg class="icon" aria-hidden="true"><use href="#i-restore"></use></svg>
+                  Quét lại
+                </button>
+              </div>
+
+              <div data-role="blank-results" hidden>
+                <p class="summary-line" data-role="blank-summary"></p>
+                <div class="blank-list" data-role="blank-list"></div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="blank-name">Tên file xuất</label>
+                <input id="blank-name" type="text" value="tai-lieu-loc-trang" maxlength="80" autocomplete="off" spellcheck="false" placeholder="ten-file-loc-trang">
+              </div>
+              <button class="btn btn-primary btn-lg btn-block" type="button" data-action="generate" data-tool="blank" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-blank"></use></svg>
+                <span>Xử lý &amp; xuất PDF</span>
+              </button>
+              <p class="panel-error" data-error="blank" role="alert" hidden></p>
+              <div class="progress" data-progress="blank" hidden>
+                <progress max="100" value="0"></progress>
+                <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+              </div>
+            </div>
+            <div class="result-slot" data-result="blank" aria-live="polite" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 17. PAGE SIZE NORMALIZER -->
+      <section class="tool-panel" id="panel-resize" role="tabpanel" aria-labelledby="tab-resize" data-panel="resize" tabindex="0" hidden>
+        <div class="stack">
+          <div id="resize-dropzone-wrap">
+            <button class="dropzone" type="button" data-dropzone="resize">
+              <span class="dz-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+              <span class="dz-title">Chọn PDF cần chuẩn hóa khổ in</span>
+              <span class="dz-sub">hoặc kéo thả file PDF vào đây — đổi mọi trang về A4, A3 hoặc Letter mà không méo nội dung</span>
+              <span class="dz-hint" data-limit-hint="pdf"></span>
+            </button>
+            <input class="sr-only" id="resize-input" type="file" accept="application/pdf,.pdf">
+          </div>
+
+          <div class="loading-card card" id="resize-loading" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>Đang đọc PDF…</strong>
+              <p data-role="resize-loading-text">Chuẩn bị đo khổ trang.</p>
+            </div>
+          </div>
+
+          <p class="panel-error" data-error="resize-load" role="alert" hidden></p>
+
+          <div id="resize-workspace" class="stack" hidden>
+            <div class="card doc-bar">
+              <div class="doc-identity">
+                <span class="file-badge file-badge-pdf" aria-hidden="true">PDF</span>
+                <div class="doc-copy">
+                  <strong data-role="doc-name"></strong>
+                  <span data-role="doc-detail"></span>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="resize-replace">
+                <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+                Đổi PDF khác
+              </button>
+            </div>
+
+            <div class="card settings-card" id="resize-settings">
+              <div class="card-heading">
+                <h2>Chuẩn hóa khổ in</h2>
+                <p>Nội dung mỗi trang được co vừa (fit) vào khổ đích và căn giữa — không kéo méo. Kích thước gốc đo theo CropBox và tính cả góc xoay /Rotate.</p>
+              </div>
+              <div class="form-grid form-grid-2">
+                <div class="field">
+                  <label class="field-label" for="resize-size">Khổ giấy đích</label>
+                  <select id="resize-size">
+                    <option value="a4" selected>A4 (595×842 pt)</option>
+                    <option value="a3">A3 (842×1191 pt)</option>
+                    <option value="letter">Letter (612×792 pt)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="resize-margin">Lề quanh nội dung (pt)</label>
+                  <select id="resize-margin">
+                    <option value="0" selected>0 pt</option>
+                    <option value="12">12 pt</option>
+                    <option value="24">24 pt</option>
+                  </select>
+                </div>
+              </div>
+              <fieldset class="option-group">
+                <legend class="field-label">Hướng trang đích</legend>
+                <div class="segmented cols-3">
+                  <label><input class="sr-only" type="radio" name="resize-orient" value="keep" checked><span class="segment"><strong>Giữ gốc</strong><small>Theo từng trang</small></span></label>
+                  <label><input class="sr-only" type="radio" name="resize-orient" value="portrait"><span class="segment"><strong>Ép dọc</strong><small>Portrait</small></span></label>
+                  <label><input class="sr-only" type="radio" name="resize-orient" value="landscape"><span class="segment"><strong>Ép ngang</strong><small>Landscape</small></span></label>
+                </div>
+              </fieldset>
+              <p class="summary-line" data-role="resize-summary">Chưa có PDF nào được chọn.</p>
+              <div class="field">
+                <label class="field-label" for="resize-name">Tên file xuất</label>
+                <input id="resize-name" type="text" value="tai-lieu-chuan-kho" maxlength="80" autocomplete="off" spellcheck="false" placeholder="ten-file-chuan-kho">
+              </div>
+              <button class="btn btn-primary btn-lg btn-block" type="button" data-action="generate" data-tool="resize" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
+                <span>Xử lý &amp; xuất PDF</span>
+              </button>
+              <p class="panel-error" data-error="resize" role="alert" hidden></p>
+              <div class="progress" data-progress="resize" hidden>
+                <progress max="100" value="0"></progress>
+                <p class="progress-label" data-role="progress-label">Đang xử lý…</p>
+              </div>
+            </div>
+            <div class="result-slot" data-result="resize" aria-live="polite" hidden></div>
+          </div>
         </div>
       </section>
     </div>

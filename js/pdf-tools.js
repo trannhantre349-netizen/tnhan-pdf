@@ -5,6 +5,14 @@ const TEXT_FONT_FAMILY =
   'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const NUMBER_FORMAT_TRANG = "trang";
 const NUMBER_FORMAT_PLAIN = "plain";
+const NUMBER_FORMAT_ONLY = "only";
+const TEXT_PRESETS = {
+  "": "Tùy chỉnh",
+  BAN_NHAP: "BẢN NHÁP",
+  NOI_BO: "NỘI BỘ",
+  BAO_MAT: "BẢO MẬT",
+  SAO_Y: "SAO Y",
+};
 const STAMP_MARGIN = 24;
 const SIGNATURE_MARGIN = 24;
 const NUMBER_MARGIN = 18;
@@ -658,6 +666,7 @@ function drawVisualImage(page, image, placement, geometry, opacity) {
 }
 
 function formatNumberText(seq, total, format) {
+  if (format === NUMBER_FORMAT_ONLY) return `${seq}`;
   if (format === NUMBER_FORMAT_PLAIN) return `${seq}/${total}`;
   return `Trang ${seq}/${total}`;
 }
@@ -911,7 +920,9 @@ function readWatermarkOptions() {
   return {
     text: {
       enabled: checked("#watermark-text-enabled"),
-      value: String(valOf("#watermark-text")).trim(),
+      value: String(valOf("#watermark-text")).trim().slice(0, 60),
+      pagesMode: valOf("#watermark-text-pages") || "all",
+      custom: String(valOf("#watermark-text-range")).trim(),
       angle: clamp(numOf("#watermark-text-angle", -35), -90, 90),
       opacity: clamp(numOf("#watermark-text-opacity", 22), 5, 100) / 100,
       size: clamp(numOf("#watermark-text-size", 52), 16, 120),
@@ -929,6 +940,7 @@ function readWatermarkOptions() {
       format: getRadio("watermark-number-format") || NUMBER_FORMAT_TRANG,
       position: valOf("#watermark-number-position") || "bottom-center",
       size: clamp(numOf("#watermark-number-size", 12), 8, 24),
+      margin: clamp(numOf("#watermark-number-margin", NUMBER_MARGIN), 4, 80),
       skipCover: checked("#watermark-number-skip-cover"),
     },
     signature: {
@@ -960,6 +972,15 @@ function validateWatermarkOptions(options, numPages, currentPage) {
   }
   if (text.enabled && !text.value) {
     return "Nhập nội dung watermark chữ hoặc tắt mục Watermark chữ.";
+  }
+  if (text.enabled && text.pagesMode === "custom") {
+    if (!text.custom) return "Nhập khoảng trang áp dụng cho watermark chữ (ví dụ: 1, 3-5).";
+    try {
+      const ranges = core.parsePageRanges(text.custom, numPages);
+      if (!ranges.length) return "Khoảng trang watermark chữ không hợp lệ (ví dụ: 1, 3-5).";
+    } catch (error) {
+      return core.toFriendlyError(error).message;
+    }
   }
   if (stamp.enabled && !adv.watermark.stamp) {
     return "Hãy chọn ảnh PNG cho dấu đóng hoặc tắt mục Đóng dấu ảnh PNG.";
@@ -1033,6 +1054,8 @@ function updateWatermarkLabels() {
 
   const customField = $("#watermark-sign-custom-field");
   if (customField) customField.hidden = options.signature.pagesMode !== "custom";
+  const textCustomField = $("#watermark-text-custom-field");
+  if (textCustomField) textCustomField.hidden = options.text.pagesMode !== "custom";
 
   const summary = scope("watermark", '[data-role="watermark-summary"]');
   const st = adv.watermark;
@@ -1214,6 +1237,10 @@ function resetWatermarkControls() {
   };
   setChecked("#watermark-text-enabled", false);
   setValue("#watermark-text", "BẢN NHÁP");
+  const textPreset = $("#watermark-text-preset");
+  if (textPreset) textPreset.value = "BAN_NHAP";
+  setValue("#watermark-text-pages", "all");
+  setValue("#watermark-text-range", "");
   setValue("#watermark-text-angle", "-35");
   setValue("#watermark-text-opacity", "22");
   setValue("#watermark-text-size", "52");
@@ -1231,6 +1258,7 @@ function resetWatermarkControls() {
   if (numberFormat) numberFormat.checked = true;
   setValue("#watermark-number-position", "bottom-center");
   setValue("#watermark-number-size", "12");
+  setValue("#watermark-number-margin", "18");
   setChecked("#watermark-number-skip-cover", false);
 
   setChecked("#watermark-sign-enabled", false);
@@ -1881,6 +1909,17 @@ async function watermarkPdf(sourceBytes, options, assets, { signal, onProgress }
     );
   }
 
+  let textPages = new Set();
+  if (options.text.enabled) {
+    textPages = resolveSignaturePages(
+      options.text.pagesMode,
+      options.text.custom,
+      numPages,
+      options.currentPage
+    );
+    if (!textPages.size) textPages = new Set([1]);
+  }
+
   let textAsset = null;
   if (options.text.enabled) {
     report(onProgress, 4, "Đang vẽ chữ watermark (giữ dấu tiếng Việt)…");
@@ -1955,7 +1994,7 @@ async function watermarkPdf(sourceBytes, options, assets, { signal, onProgress }
     const geometry = { vw, vh, rot };
     let drew = false;
 
-    if (textAsset) {
+    if (textAsset && textPages.has(pageNumber)) {
       let drawHeight = textAsset.heightPerFont * options.text.size;
       let drawWidth = drawHeight * textAsset.aspect;
       const aspect = Math.max(0.0001, textAsset.aspect);
@@ -2016,7 +2055,14 @@ async function watermarkPdf(sourceBytes, options, assets, { signal, onProgress }
         const asset = await getNumberAsset(text);
         const drawHeight = asset.heightPerFont * options.number.size;
         const drawWidth = drawHeight * asset.aspect;
-        const pos = placeInGrid(options.number.position, vw, vh, drawWidth, drawHeight, NUMBER_MARGIN);
+        const pos = placeInGrid(
+          options.number.position,
+          vw,
+          vh,
+          drawWidth,
+          drawHeight,
+          options.number.margin != null ? options.number.margin : NUMBER_MARGIN
+        );
         drawVisualImage(
           page,
           asset.embedded,
@@ -2580,6 +2626,23 @@ function initWatermark() {
   if (settings) {
     settings.addEventListener("input", onWatermarkSettingChange);
     settings.addEventListener("change", onWatermarkSettingChange);
+  }
+
+  const textPreset = $("#watermark-text-preset");
+  const textInput = $("#watermark-text");
+  if (textPreset && textInput) {
+    textPreset.addEventListener("change", () => {
+      const preset = TEXT_PRESETS[textPreset.value];
+      if (preset) {
+        textInput.value = preset;
+        onWatermarkSettingChange();
+      }
+    });
+    textInput.addEventListener("input", () => {
+      if (textPreset.value && textInput.value !== TEXT_PRESETS[textPreset.value]) {
+        textPreset.value = "";
+      }
+    });
   }
 
   const stampPick = scope("watermark", '[data-action="watermark-stamp-pick"]');

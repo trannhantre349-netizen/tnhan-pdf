@@ -21,6 +21,8 @@ const TOOLS = [
   "compare",
   "crypto",
   "audit",
+  "blank",
+  "resize",
 ];
 const MB = 1024 * 1024;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -33,7 +35,7 @@ const TOAST_ICONS = {
 };
 
 /* Các công cụ có thể xuất ra một file PDF trong bộ nhớ RAM để chuyền tiếp. */
-const CHAIN_SOURCE_TOOLS = ["merge", "organize", "images", "compress", "watermark", "redact", "meta", "mix", "crop", "nup"];
+const CHAIN_SOURCE_TOOLS = ["merge", "organize", "images", "compress", "watermark", "redact", "meta", "mix", "crop", "nup", "blank", "resize"];
 
 /* Các công cụ nhận PDF đầu vào, dùng cho cụm nút “Chuyển sang…”. */
 const CHAIN_TARGETS = [
@@ -46,6 +48,8 @@ const CHAIN_TARGETS = [
   { tool: "nup", label: "Ghép N-up" },
   { tool: "meta", label: "Metadata" },
   { tool: "crypto", label: "Mật khẩu" },
+  { tool: "blank", label: "Lọc trang trắng" },
+  { tool: "resize", label: "Chuẩn khổ" },
 ];
 
 /* Các công cụ có thể mở trực tiếp file PDF vừa nhận từ hệ thống / chia sẻ. */
@@ -57,6 +61,8 @@ const RECEIVED_TOOLS = [
   { tool: "meta", label: "Metadata" },
   { tool: "extract", label: "Trích xuất" },
   { tool: "crypto", label: "Mật khẩu PDF" },
+  { tool: "blank", label: "Lọc trang trắng" },
+  { tool: "resize", label: "Chuẩn khổ in" },
 ];
 
 /* Bộ lưu tạm file chia sẻ (share_target) — trùng tên với phía service-worker.js. */
@@ -718,6 +724,8 @@ function canGenerate(tool) {
     case "crop":
     case "nup":
     case "extract":
+    case "blank":
+    case "resize":
       return extraTools.canGenerate(tool);
     case "crypto":
       return cryptoTools.canGenerate(tool);
@@ -3085,6 +3093,8 @@ function resetAll() {
   clearError("redact-load");
   clearError("meta-load");
   clearError("crypto-load");
+  clearError("blank-load");
+  clearError("resize-load");
 
   [
     "merge-input",
@@ -3097,6 +3107,8 @@ function resetAll() {
     "redact-input",
     "meta-input",
     "crypto-input",
+    "blank-input",
+    "resize-input",
   ].forEach((id) => {
     const input = document.getElementById(id);
     if (input) input.value = "";
