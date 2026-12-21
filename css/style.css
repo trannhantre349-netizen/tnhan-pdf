@@ -3397,3 +3397,186 @@ html[data-theme="dark"] .tab-icon.is-sticker {
   color: var(--text-dim, #64748b);
   white-space: nowrap;
 }
+
+/* -------------------- Hướng dẫn nhanh & dialog ------------------------- */
+
+.tool-guide {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  font-size: 0.84rem;
+}
+
+.tool-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.tool-guide-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--danger-text);
+  background: var(--danger-soft);
+  border-radius: 999px;
+  vertical-align: 1px;
+}
+
+.tool-guide-body {
+  margin-top: 8px;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.tool-guide-body p {
+  margin: 0 0 6px;
+}
+
+.tool-guide-body p:last-child {
+  margin-bottom: 0;
+}
+
+.guide-dialog {
+  width: min(720px, calc(100vw - 28px));
+  max-height: min(86vh, 900px);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  overflow: auto;
+}
+
+.guide-dialog::backdrop {
+  background: rgba(7, 20, 28, 0.55);
+}
+
+.guide-dialog-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  z-index: 1;
+}
+
+.guide-dialog-head .sub-title {
+  margin: 0;
+}
+
+.guide-section {
+  padding: 12px 18px 4px;
+}
+
+.guide-section .sub-title {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.guide-section .note {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.guide-steps,
+.guide-index {
+  margin: 6px 0 12px;
+  padding-left: 20px;
+  line-height: 1.7;
+  font-size: 0.88rem;
+}
+
+.guide-index li {
+  margin-bottom: 3px;
+}
+
+.guide-table-wrap {
+  overflow-x: auto;
+  margin: 6px 0 10px;
+}
+
+.guide-table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.guide-table th,
+.guide-table td {
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--border);
+}
+
+.guide-table th {
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+.guide-link {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.guide-link:hover {
+  color: var(--primary-hover);
+}
+
+@media (max-width: 520px) {
+  .guide-dialog {
+    width: calc(100vw - 16px);
+    max-height: 92vh;
+  }
+
+  .guide-dialog .guide-section {
+    padding: 10px 12px 2px;
+  }
+
+  .guide-dialog-head {
+    padding: 10px 12px;
+  }
+}
+
+@media print {
+  .tool-guide {
+    display: block;
+  }
+
+  .tool-guide summary {
+    list-style: none;
+  }
+
+  .guide-dialog {
+    position: static;
+    width: 100%;
+    max-height: none;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+}

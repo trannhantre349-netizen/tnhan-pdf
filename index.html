@@ -172,6 +172,7 @@
       <div class="header-actions">
         <a class="btn btn-ghost" href="https://trannhantre349-netizen.github.io/tnhan-rescue/" target="_blank" rel="noopener noreferrer" title="TNhan Rescue Hub">TNhan Rescue</a>
         <a class="btn btn-ghost" href="https://trannhantre349-netizen.github.io/tnhan-office/" target="_blank" rel="noopener noreferrer" title="11 công cụ Office cục bộ: gỡ khóa sửa, hiện sheet ẩn, soi dung lượng, trích xuất/nén ảnh, xóa metadata, chuyển mã VNI/TCVN3, dọn phình Excel, chuẩn hóa in ấn, sửa lỗi file, gỡ macro, dọn Track Changes/Comments, so sánh Diff, gộp Excel, xuất CSV/JSON; chuẩn hóa Unicode NFD/NFC, đổi font đồng bộ, dọn Conditional Formatting/Data Validation, chốt giá trị tĩnh, cứu CSV sang Excel, ẩn danh PII, đóng dấu watermark Word, dọn slide ẩn/layout thừa PPT, tìm &amp; thay thế &amp; kiểm toán hàng loạt; kiểm định XML, đổi UNC/URL .rels, trích Comments/Track Changes, xóa sheet/dòng ẩn, báo cáo Audit HTML, JSON ↔ Excel, rà liên kết ngoài/Power Query, trích media gốc .zip, tách .docx Heading/ngắt trang">TNhan Office</a>
+        <button class="btn btn-ghost" id="guide-open" type="button">Hướng dẫn</button>
         <span class="privacy-chip">
           <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
           Xử lý trên thiết bị
@@ -343,6 +344,14 @@
             <div class="result-slot" data-result="merge" aria-live="polite" hidden></div>
           </aside>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần ghép nhiều PDF thành một file hoặc sắp xếp lại trang.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> có nhiều file PDF cần gộp chung, đổi thứ tự hoặc bỏ bớt trang trước khi gửi.</p>
+            <p><strong>Thao tác:</strong> thêm các file PDF vào danh sách → kéo/thả hoặc dùng nút để sắp xếp, xóa trang không cần → bấm nút tạo kết quả → ở thẻ kết quả bấm “Tải xuống”.</p>
+            <p><strong>Lưu ý:</strong> bản xuất là file mới; nếu file nguồn có chữ ký số, chữ ký sẽ mất hiệu lực trên bản gộp — giữ bản gốc.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 2. ORGANIZE & SPLIT -->
@@ -515,6 +524,14 @@
             </div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần xoay, xóa, nhân bản hoặc tách trang trong một PDF.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> một file PDF cần xoay trang, bỏ trang thừa, nhân bản trang hoặc tách thành nhiều file nhỏ.</p>
+            <p><strong>Thao tác:</strong> nạp file → thao tác trên danh sách trang (xoay/xóa/nhân bản/tách) → bấm nút tạo kết quả → bấm “Tải xuống” ở thẻ kết quả.</p>
+            <p><strong>Lưu ý:</strong> thao tác tạo bản sao mới — file có chữ ký số sẽ mất hiệu lực; kiểm tra lại thứ tự trang trước khi tải.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 3. IMAGES TO PDF -->
@@ -675,6 +692,14 @@
             <div class="result-slot" data-result="images" aria-live="polite" hidden></div>
           </aside>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần chuyển ảnh JPG/PNG/WebP thành file PDF.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> có ảnh scan, ảnh chụp cần đóng gói thành PDF để gửi hoặc lưu trữ.</p>
+            <p><strong>Thao tác:</strong> chọn nhiều ảnh → chỉnh tùy chọn sắp xếp/khổ trang nếu có → bấm nút tạo PDF → bấm “Tải xuống”.</p>
+            <p><strong>Lưu ý:</strong> PDF tạo mới từ ảnh, không chứa chữ ký số; ảnh độ phân giải cao cho file nặng — cân nhắc nén trước nếu cần.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 4. PDF TO IMAGES -->
@@ -796,6 +821,14 @@
             </div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần xuất các trang PDF ra ảnh PNG hoặc JPG.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> cần ảnh từng trang để xem nhanh, trích nội dung hình ảnh hoặc in ấn ngoài PDF.</p>
+            <p><strong>Thao tác:</strong> nạp file → chọn định dạng PNG/JPG và độ phân giải → bấm nút tạo → bấm “Tải xuống” (nhiều trang sẽ đóng gói thành file .zip).</p>
+            <p><strong>Lưu ý:</strong> file nhiều trang hoặc độ phân giải cao tạo nhiều ảnh lớn — trên iPhone/Safari nên chia lô vừa phải.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 5. COMPRESS & GRAYSCALE -->
@@ -956,6 +989,14 @@
             <div class="result-slot" data-result="compress-batch" aria-live="polite" hidden></div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary><span class="tool-guide-tag">Cảnh báo</span> Dùng khi cần giảm dung lượng PDF hoặc chuyển trắng đen.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> file PDF quá nặng do ảnh nhúng, cần gửi qua email hoặc lưu trữ lâu dài.</p>
+            <p><strong>Thao tác:</strong> nạp file → chọn mức nén JPEG (40–90%) và/hoặc chế độ trắng đen → xem ước lượng dung lượng → bấm nút tạo → bấm “Tải xuống”. Có thể xử lý hàng loạt nhiều file.</p>
+            <p><strong>Lưu ý:</strong> nén mạnh làm mờ ảnh và trắng đen mất màu — nên giữ bản gốc. File có chữ ký số sẽ mất hiệu lực trên bản nén.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 6. WATERMARK / PAGE NUMBER / SIGNATURE -->
@@ -1424,6 +1465,14 @@
             <div class="result-slot" data-result="watermark-batch" aria-live="polite" hidden></div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary><span class="tool-guide-tag">Cảnh báo</span> Dùng khi cần đóng dấu chữ, số trang hoặc chữ ký lên PDF.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> cần đánh dấu “BẢN NHÁP/NỘI BỘ”, thêm số trang, đóng dấu nhanh hoặc ký tên lên tài liệu.</p>
+            <p><strong>Thao tác:</strong> nạp file → chọn mẫu dấu hoặc tự nhập (tối đa 60 ký tự), màu, độ mờ, góc, phạm vi trang → bật tùy chọn đánh số trang (định dạng, vị trí, có thể bỏ qua trang bìa) → bấm nút tạo → bấm “Tải xuống”.</p>
+            <p><strong>Lưu ý:</strong> chữ và số trang được render thành ảnh PNG độ phân giải cao trong suốt để giữ dấu tiếng Việt offline — không tải font ngoài. File có chữ ký số sẽ mất hiệu lực sau khi đóng dấu.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 7. RASTER REDACT -->
@@ -1534,6 +1583,14 @@
             </div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary><span class="tool-guide-tag">Cảnh báo</span> Dùng khi cần che thông tin nhạy cảm trên PDF.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> cần che số điện thoại, mã số, thông tin cá nhân trước khi chia sẻ tài liệu.</p>
+            <p><strong>Thao tác:</strong> nạp file → khoanh vùng nội dung cần che trên từng trang → chọn kiểu che → bấm nút tạo → bấm “Tải xuống” (kết quả xuất dạng ảnh raster).</p>
+            <p><strong>Lưu ý:</strong> che thông tin xuất ra dạng ảnh nên văn bản bên dưới không thể sao chép/chọn lại — kiểm tra kỹ vùng che trước khi tải. File có chữ ký số sẽ mất hiệu lực.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 8. METADATA & FLATTEN FORM -->
@@ -1735,6 +1792,14 @@
             <div class="result-slot" data-result="meta-batch" aria-live="polite" hidden></div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần sửa/xóa thuộc tính tệp hoặc làm phẳng biểu mẫu.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> cần đổi tiêu đề/tác giả/ngày tháng trong thuộc tính PDF, hoặc khóa nội dung form để người nhận không sửa được.</p>
+            <p><strong>Thao tác:</strong> nạp file → chỉnh các trường metadata hoặc chọn chế độ lưu/phẳng form → bấm nút tạo → bấm “Tải xuống”. Có thể xử lý hàng loạt.</p>
+            <p><strong>Lưu ý:</strong> gỡ metadata không xóa thông tin đã in trên trang; flatten form làm mất khả năng điền form. File có chữ ký số sẽ mất hiệu lực sau khi chỉnh sửa.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 9. MIX (INTERLEAVE / REVERSE) -->
@@ -1822,6 +1887,14 @@
             <div class="result-slot" data-result="mix" aria-live="polite" hidden></div>
           </aside>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần xen kẽ trang của hai file hoặc đảo ngược thứ tự trang.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> cần so sánh song song 2 tài liệu (xen kẽ A/B) hoặc đảo thứ tự trang in.</p>
+            <p><strong>Thao tác:</strong> nạp file A và B → chọn chế độ trộn/xen kẽ hoặc đảo ngược → bấm nút tạo → bấm “Tải xuống”.</p>
+            <p><strong>Lưu ý:</strong> bản xuất là file mới — chữ ký số trên file gốc không còn hiệu lực; kiểm tra thứ tự trang kết quả trước khi dùng.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 10. CROP / RESIZE -->
@@ -1969,6 +2042,14 @@
             </div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần cắt lề thừa hoặc đồng bộ khổ giấy trang.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> scan có lề thừa cần cắt, hoặc cần chuẩn hóa CropBox về khổ quen thuộc (A4/Letter…).</p>
+            <p><strong>Thao tác:</strong> nạp file → nhập giá trị cắt lề (mm) hoặc chọn khổ đích → bấm nút tạo → bấm “Tải xuống”.</p>
+            <p><strong>Lưu ý:</strong> cắt quá tay có thể mất nội dung sát mép — xem trước/kiểm tra file đầu ra. File có chữ ký số sẽ mất hiệu lực.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 11. N-UP / SPLIT PAGE -->
@@ -2098,6 +2179,14 @@
             <div class="result-slot" data-result="nup" aria-live="polite" hidden></div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần ghép nhiều trang nhỏ lên một tờ hoặc chia đôi trang lớn.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> muốn tiết kiệm giấy (2–4 trang/in trang) hoặc tách một trang khổ lớn thành nhiều trang con.</p>
+            <p><strong>Thao tác:</strong> nạp file → chọn kiểu N-up hoặc chia đôi và tùy chọn khổ → bấm nút tạo → bấm “Tải xuống”.</p>
+            <p><strong>Lưu ý:</strong> nội dung được co nhỏ theo số trang ghép — chữ nhỏ có thể khó đọc; file có chữ ký số sẽ mất hiệu lực.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 12. EXTRACT TEXT & IMAGES -->
@@ -2212,6 +2301,14 @@
             </div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary><span class="tool-guide-tag">Chỉ đọc</span> Dùng khi cần lấy văn bản hoặc ảnh gốc ra ngoài PDF.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> cần trích nội dung chữ hoặc ảnh nhúng trong PDF để dùng lại, không sửa file gốc.</p>
+            <p><strong>Thao tác:</strong> nạp file → xem trước văn bản/ảnh trích được → bấm nút tạo → bấm “Tải xuống” (ảnh nhiều sẽ thành .zip, văn bản thành .txt/.md).</p>
+            <p><strong>Lưu ý:</strong> chỉ đọc, không thay đổi file gốc; PDF scan dạng ảnh không có lớp chữ sẽ không trích được văn bản.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 13. COMPARE (SIDE BY SIDE / OVERLAY) -->
@@ -2287,6 +2384,14 @@
             </div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary><span class="tool-guide-tag">Chỉ đọc</span> Dùng khi cần xem hai PDF khác nhau ở đâu.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> cần so sánh bản cũ/mới hoặc hai tài liệu tương tự để phát hiện khác biệt.</p>
+            <p><strong>Thao tác:</strong> nạp “bản gốc” và “bản so sánh” → chọn chế độ xem song song hoặc chồng lớp đổi màu → lướt qua từng trang khác biệt.</p>
+            <p><strong>Lưu ý:</strong> chỉ đọc và hiển thị khác biệt, không tạo file mới và không đổi hai file gốc.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 14. PDF PASSWORD (qpdf-wasm, lazy-load) -->
@@ -2406,6 +2511,14 @@
             </div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần mở file đặt thiết lập bảo vệ hoặc tạo bản mã hóa.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> file PDF yêu cầu mật khẩu khi mở, hoặc cần tạo bản có thiết lập bảo vệ/mật khẩu để chia sẻ an toàn hơn.</p>
+            <p><strong>Thao tác:</strong> nạp file → nhập mật khẩu hiện có (nếu cần mở) hoặc đặt mật khẩu mới → chọn thao tác → bấm nút tạo → bấm “Tải xuống”.</p>
+            <p><strong>Lưu ý:</strong> công cụ tải mô-đun xử lý cục bộ <code>qpdf.js</code> lần đầu sử dụng (vài trăm KB, chỉ một lần). Quên mật khẩu mở không thể khôi phục — hãy ghi nhớ mật khẩu bạn đặt.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 15. AUDIT (KIỂM TOÁN HÀNG LOẠT) -->
@@ -2487,6 +2600,14 @@
           </div>
           <div class="result-slot" data-result="audit" aria-live="polite" hidden></div>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần kiểm toán một lô PDF và xuất báo cáo.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> có nhiều file PDF cần rà nhanh: phiên bản, số trang, khổ trang, thiết lập bảo vệ, chữ ký số, trường biểu mẫu, metadata, JavaScript/OpenAction, file hỏng.</p>
+            <p><strong>Thao tác:</strong> thêm nhiều file → bấm nút quét → xem KPI và bảng kết quả từng file → xuất <code>kiem-toan-pdf.csv</code> (Excel mở được) hoặc <code>bao-cao-kiem-toan-pdf.html</code> để in qua Ctrl + P.</p>
+            <p><strong>Lưu ý:</strong> chỉ đọc, không đổi file. Phân biệt rõ “Mã hóa” (file có thiết lập bảo vệ, vẫn đọc được phần thông tin) với “Lỗi” (file hỏng) — file lỗi không làm đứt cả đợt quét. Có thể bấm Hủy giữa chừng.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 16. BLANK PAGE FILTER -->
@@ -2575,6 +2696,14 @@
             <div class="result-slot" data-result="blank" aria-live="polite" hidden></div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary><span class="tool-guide-tag">Cảnh báo</span> Dùng khi cần bỏ các trang trắng (file scan 2 mặt).</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> file scan 2 mặt có trang trắng xen kẽ, cần loại bỏ trước khi in/gửi.</p>
+            <p><strong>Thao tác:</strong> nạp file → công cụ render thumbnail từng trang và liệt kê trang nghi trắng kèm mức “mực” → tự rà thumbnail, bỏ tick trang muốn giữ → bấm nút tạo → bấm “Tải xuống” (file đuôi <code>-loc-trang-trang.pdf</code>).</p>
+            <p><strong>Lưu ý:</strong> luôn tự rà thumbnail trước khi xác nhận — trang gần trắng (logo mờ, chữ nhạt) có thể bị nhận nhầm. Không cho bỏ hết trang; nếu file toàn trang trắng công cụ sẽ báo lỗi thay vì xuất file rỗng.</p>
+          </div>
+        </details>
       </section>
 
       <!-- 17. PAGE SIZE NORMALIZER -->
@@ -2664,6 +2793,14 @@
             <div class="result-slot" data-result="resize" aria-live="polite" hidden></div>
           </div>
         </div>
+        <details class="tool-guide">
+          <summary>Dùng khi cần chuẩn hóa mọi trang về cùng khổ in A4/A3/Letter.</summary>
+          <div class="tool-guide-body">
+            <p><strong>Dùng khi:</strong> tài liệu có trang lẫn khổ (A4, A3, Letter, trang xoay) cần đồng nhất trước khi in hàng loạt.</p>
+            <p><strong>Thao tác:</strong> nạp file → chọn khổ đích (A4/A3/Letter), hướng (giữ theo trang / ép dọc / ép ngang) và lề (0/12/24pt) → bấm nút tạo → bấm “Tải xuống” (file đuôi <code>-chuan-kho.pdf</code>).</p>
+            <p><strong>Lưu ý:</strong> nội dung được thu/phóng vừa khung mới, giữ nguyên tỉ lệ — không kéo méo; trang gốc xoay được xử lý đúng chiều. File có chữ ký số sẽ mất hiệu lực trên bản chuẩn hóa.</p>
+          </div>
+        </details>
       </section>
     </div>
 
@@ -2671,6 +2808,83 @@
       <p>TNhan PDF Offline · Không upload · Không tài khoản · Mọi xử lý diễn ra trong trình duyệt của bạn.</p>
     </footer>
   </main>
+
+  <dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-dialog-title">
+    <div class="guide-dialog-head">
+      <h2 id="guide-dialog-title" class="card-title">Hướng dẫn sử dụng</h2>
+      <button id="guide-close" class="icon-btn" type="button" aria-label="Đóng hướng dẫn">✕</button>
+    </div>
+
+    <section class="guide-section" aria-labelledby="guide-commit">
+      <h3 id="guide-commit" class="sub-title">Xử lý cục bộ &amp; offline</h3>
+      <p class="note">Mọi file PDF/ảnh bạn chọn được đọc và xử lý ngay trong trình duyệt — không tải lên máy chủ ngoài, không cần tài khoản. Sau lần đầu mở trang, công cụ dùng được cả khi ngoại tuyến (offline). Riêng công cụ Mật khẩu tải mô-đun xử lý cục bộ <code>qpdf.js</code> lần đầu sử dụng.</p>
+    </section>
+
+    <section class="guide-section" aria-labelledby="guide-sign">
+      <h3 id="guide-sign" class="sub-title">Chữ ký số &amp; bản gốc</h3>
+      <p class="note">Các công cụ chỉnh sửa (sắp xếp, nén, đóng dấu, che thông tin, metadata, trộn, cắt, ghép trang, lọc trang trắng, chuẩn hóa khổ) tạo <strong>bản sao mới</strong> — nếu file gốc có chữ ký số, bản sao sẽ <strong>mất hiệu lực chữ ký</strong>. Không nên chỉnh sửa đè lên bản đã ký cho hợp đồng/hóa đơn điện tử; hãy xử lý trên bản sao và giữ nguyên bản gốc.</p>
+    </section>
+
+    <section class="guide-section" aria-labelledby="guide-pick">
+      <h3 id="guide-pick" class="sub-title">Chọn nhanh theo nhu cầu</h3>
+      <div class="guide-table-wrap">
+        <table class="guide-table">
+          <thead><tr><th scope="col">Cần làm gì?</th><th scope="col">Chọn công cụ</th></tr></thead>
+          <tbody>
+            <tr><td>Ghép nhiều PDF, đổi thứ tự, xóa trang</td><td>Gộp PDF</td></tr>
+            <tr><td>Xoay, nhân bản, tách trang thành file riêng</td><td>Sắp xếp &amp; Tách</td></tr>
+            <tr><td>Ảnh JPG/PNG/WebP thành PDF</td><td>Ảnh → PDF</td></tr>
+            <tr><td>PDF thành ảnh PNG/JPG, đóng gói ZIP</td><td>PDF → Ảnh</td></tr>
+            <tr><td>File nặng, cần giảm dung lượng / trắng đen</td><td>Nén &amp; Trắng đen</td></tr>
+            <tr><td>Đóng dấu chữ, số trang, chữ ký nhanh</td><td>Dấu &amp; Chữ ký</td></tr>
+            <tr><td>Che/ẩn thông tin nhạy cảm trên trang</td><td>Che thông tin</td></tr>
+            <tr><td>Sửa hoặc xóa thuộc tính tệp (metadata), làm phẳng form</td><td>Metadata &amp; Form</td></tr>
+            <tr><td>Xen kẽ trang 2 file, đảo ngược trang</td><td>Trộn &amp; Đảo trang</td></tr>
+            <tr><td>Cắt lề, đồng bộ khổ A4/Letter</td><td>Cắt lề &amp; Khổ giấy</td></tr>
+            <tr><td>Ghép 2–4 trang/in trang, chia đôi trang</td><td>Ghép N-up &amp; Chia đôi</td></tr>
+            <tr><td>Lấy văn bản hoặc ảnh gốc ra ngoài</td><td>Trích xuất Text &amp; Ảnh</td></tr>
+            <tr><td>Xem 2 PDF khác nhau ở đâu</td><td>So sánh PDF</td></tr>
+            <tr><td>File đặt thiết lập bảo vệ/mật khẩu, cần mở hoặc mã hóa</td><td>Mật khẩu PDF</td></tr>
+            <tr><td>Quét kiểm toán một lô PDF, xuất CSV/báo cáo</td><td>Kiểm toán PDF</td></tr>
+            <tr><td>Bỏ trang trắng do scan 2 mặt</td><td>Lọc trang trắng</td></tr>
+            <tr><td>Chuẩn hóa mọi trang về A4/A3/Letter khi in</td><td>Chuẩn hóa khổ in</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="guide-section" aria-labelledby="guide-index">
+      <h3 id="guide-index" class="sub-title">Danh mục 17 công cụ</h3>
+      <ul class="guide-index">
+        <li><button class="guide-link" type="button" data-goto="merge">Gộp PDF</button> — ghép nhiều file và sắp xếp lại trang.</li>
+        <li><button class="guide-link" type="button" data-goto="organize">Sắp xếp &amp; Tách</button> — xoay, xóa, nhân bản, tách trang.</li>
+        <li><button class="guide-link" type="button" data-goto="images">Ảnh → PDF</button> — chuyển ảnh thành PDF.</li>
+        <li><button class="guide-link" type="button" data-goto="pdf2img">PDF → Ảnh</button> — xuất trang ra PNG/JPG.</li>
+        <li><button class="guide-link" type="button" data-goto="compress">Nén &amp; Trắng đen</button> — giảm dung lượng, grayscale.</li>
+        <li><button class="guide-link" type="button" data-goto="watermark">Dấu &amp; Chữ ký</button> — chữ, số trang, dấu nhanh, chữ ký PNG.</li>
+        <li><button class="guide-link" type="button" data-goto="redact">Che thông tin</button> — che nội dung dạng ảnh raster.</li>
+        <li><button class="guide-link" type="button" data-goto="meta">Metadata &amp; Form</button> — sửa/xóa metadata, flatten form.</li>
+        <li><button class="guide-link" type="button" data-goto="mix">Trộn &amp; Đảo trang</button> — xen kẽ A/B, đảo ngược.</li>
+        <li><button class="guide-link" type="button" data-goto="crop">Cắt lề &amp; Khổ giấy</button> — CropBox, đồng bộ khổ.</li>
+        <li><button class="guide-link" type="button" data-goto="nup">Ghép N-up &amp; Chia đôi</button> — nhiều trang/in trang.</li>
+        <li><button class="guide-link" type="button" data-goto="extract">Trích xuất Text &amp; Ảnh</button> — lấy văn bản, ảnh gốc.</li>
+        <li><button class="guide-link" type="button" data-goto="compare">So sánh PDF</button> — song song &amp; chồng lớp.</li>
+        <li><button class="guide-link" type="button" data-goto="crypto">Mật khẩu PDF</button> — mở/mã hóa/gỡ thiết lập bảo vệ.</li>
+        <li><button class="guide-link" type="button" data-goto="audit">Kiểm toán PDF</button> — quét hàng loạt, xuất CSV/HTML.</li>
+        <li><button class="guide-link" type="button" data-goto="blank">Lọc trang trắng</button> — phát hiện và bỏ trang trống.</li>
+        <li><button class="guide-link" type="button" data-goto="resize">Chuẩn hóa khổ in</button> — A4/A3/Letter giữ tỉ lệ.</li>
+      </ul>
+    </section>
+
+    <section class="guide-section" aria-labelledby="guide-tips">
+      <h3 id="guide-tips" class="sub-title">Mẹo iPhone / Safari &amp; in báo cáo</h3>
+      <ul class="guide-index">
+        <li>Trên iPhone/Safari: file lớn nên chia lô vừa phải để tránh hết bộ nhớ; giữ màn hình đủ pin và đủ dung lượng trống.</li>
+        <li>Báo cáo HTML từ Kiểm toán PDF / Gửi file có thể in gọn bằng cách mở file .html rồi bấm <strong>Ctrl + P</strong> (trên iPhone: Chia sẻ → In).</li>
+        <li>Kéo thả file bằng chuột trên desktop; trên cảm ứng dùng nút chọn file trong mỗi công cụ.</li>
+      </ul>
+    </section>
+  </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 </body>

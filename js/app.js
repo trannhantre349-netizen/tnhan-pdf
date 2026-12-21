@@ -3185,6 +3185,38 @@ function init() {
   const clearButton = $("#clear-all");
   if (clearButton) clearButton.addEventListener("click", resetAll);
 
+  const guideOpen = $("#guide-open");
+  const guideDialog = $("#guide-dialog");
+  const guideClose = $("#guide-close");
+  const closeGuide = () => {
+    if (!guideDialog) return;
+    if (guideDialog.open) guideDialog.close();
+    else guideDialog.removeAttribute("open");
+  };
+  if (guideOpen && guideDialog) {
+    guideOpen.addEventListener("click", () => {
+      if (typeof guideDialog.showModal === "function" && !guideDialog.open) guideDialog.showModal();
+      else guideDialog.setAttribute("open", "");
+    });
+  }
+  if (guideClose && guideDialog) guideClose.addEventListener("click", closeGuide);
+  if (guideDialog) {
+    guideDialog.addEventListener("click", (event) => {
+      if (event.target === guideDialog) {
+        closeGuide();
+        return;
+      }
+      const link = event.target && event.target.closest ? event.target.closest(".guide-link") : null;
+      if (link && guideDialog.contains(link)) {
+        const tool = link.getAttribute("data-goto");
+        if (tool && TOOLS.includes(tool)) {
+          closeGuide();
+          if (activateTool) activateTool(tool);
+        }
+      }
+    });
+  }
+
   window.addEventListener("dragover", (event) => event.preventDefault());
   window.addEventListener("drop", (event) => event.preventDefault());
 
