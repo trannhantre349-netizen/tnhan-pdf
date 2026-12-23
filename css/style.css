@@ -1835,6 +1835,25 @@ h1 {
   margin: 0;
 }
 
+.footer-links {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+}
+
+.footer-links a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-links a:hover {
+  text-decoration: underline;
+}
+
 /* ---------------------------- Animations ---------------------------- */
 
 @keyframes spin {

@@ -1,4 +1,4 @@
-const CACHE = "tnhan-pdf-v20";
+const CACHE = "tnhan-pdf-v21";
 
 // Cache riêng cho bộ xử lý mã hóa PDF (qpdf.wasm + glue). KHÔNG precache:
 // chỉ tải & lưu khi người dùng thực sự mở công cụ Mật khẩu (lazy-load).
@@ -221,6 +221,10 @@ async function handleShareTarget(request) {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
+
+  // Bỏ qua sớm các URL không phải http(s) (chrome-extension://, moz-extension://,
+  // data:, blob:…) để tránh gọi nhầm vào Cache API.
+  if (!request.url.startsWith("http")) return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
